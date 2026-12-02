@@ -23,7 +23,10 @@ lint: $(STAMP) frontend/node_modules
 	cd backend && .venv/bin/ruff check . && .venv/bin/ruff format --check .
 	cd frontend && npm run lint
 
+calibrate: $(STAMP)
+	cd backend && .venv/bin/python -m canary.eval.calibrate
+
 docker:
 	docker compose up --build
 
-.PHONY: dev test lint docker
+.PHONY: dev test lint calibrate docker

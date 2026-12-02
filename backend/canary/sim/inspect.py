@@ -21,6 +21,9 @@ def summarize(seed: int, days: int) -> dict:
         "days": days,
         "events": events,
         "outcomes": outcomes,
+        "signals": Counter(
+            (x.detector, x.severity_hint) for x in eng.detectors.signals
+        ),
     }
 
 
@@ -55,6 +58,7 @@ def main() -> None:
             f"  {rule:<12} {rate:9.1f}  {lo:g}–{hi:g} {ok:<3} {o.get('not_met', 0):7} {o.get('suppressed', 0):6}"
             f" {o.get('skipped_missing_input', 0):8} {o.get('error', 0):6}"
         )
+    print("  signals:", dict(sorted(s["signals"].items())) or "none")
 
 
 if __name__ == "__main__":

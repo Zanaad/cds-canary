@@ -25,7 +25,7 @@ class RuleEngine:
             for rule in self.by_trigger.get((ev.kind, ev.concept_id), ()):
                 outcome, code = self._evaluate(rule, ev, p)
                 out.append(
-                    RuleEvaluation.model_construct(
+                    RuleEvaluation(
                         rule_id=rule.id,
                         rule_version=rule.version,
                         event_seq=ev.seq,

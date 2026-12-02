@@ -4,10 +4,11 @@ from pathlib import Path
 
 import uvicorn
 from fastapi import FastAPI, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException
 
+from canary.metrics.prom import render
 from canary.settings import settings
 
 app = FastAPI(title="CDS Canary")
@@ -26,6 +27,11 @@ async def http_error(_: Request, exc: HTTPException) -> JSONResponse:
 @app.get("/api/health")
 def health() -> dict[str, str]:
     return {"status": "ok", "replay_state": "IDLE"}  # replay engine arrives in Phase 4
+
+
+@app.get("/metrics", response_class=PlainTextResponse)
+def metrics() -> str:
+    return render(None)  # the live engine is attached in Phase 4
 
 
 DIST = Path(__file__).parents[2] / "frontend" / "dist"

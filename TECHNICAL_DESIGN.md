@@ -297,11 +297,12 @@ ratio:   binomial CUSUM on fired/eligible, p1 = 2p0 (up) or 0.4p0 (down); skip n
   | tail | s 4 |
   | silence | s 3 |
   | unmapped, null, exec | s 6 |
-  | CUSUM up/down and ratio CUSUM | h = 5.0 |
+  | CUSUM up/down | h = 6.5 |
+  | ratio CUSUM | h = 8.5 |
   | PSI | 0.25 |
   | feed_silence | s 6 |
-- `make calibrate` runs seeds 1–10 × 14 healthy days and records the maximum statistic per detector × scope.
-- New threshold = `max(default, calibrated)`, where calibrated = `max_obs + 1.0` for −log10 p statistics (10× stricter), or `1.2 × max_obs` for CUSUM and PSI.
+- `make calibrate` runs seeds 1–20 × 14 healthy days and records each run's maximum statistic per detector × scope.
+- New threshold = `max(default, calibrated, gumbel)`, where calibrated = `max_obs + 1.0` for −log10 p statistics (10× stricter), or `1.2 × max_obs` for CUSUM and PSI, and gumbel is the 1 − 10⁻⁴ quantile of a Gumbel fit to the per-run maxima (docs/DECISIONS.md).
 - Count floors, the 30-min silence floor, lag and config rules are deterministic and not calibrated.
 - Output goes to `config/calibration.json` (committed).
 **Population change vs malfunction.** A rule's output signal becomes a `population_shift_notice` (not a malfunction) when all of these hold:

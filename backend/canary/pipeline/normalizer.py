@@ -13,6 +13,9 @@ def normalize(ev: RawEvent, reg: Registry) -> NormalizedEvent:
             )  # §6: units are checked, never converted
         if vs.plausible_range:
             plausible = vs.plausible_range[0] <= ev.value <= vs.plausible_range[1]
-    return NormalizedEvent.model_construct(
-        **ev.__dict__, concept_id=concept, unit_ok=unit_ok, plausible=plausible
-    )
+    return NormalizedEvent(
+        seq=ev.seq, event_id=ev.event_id, feed=ev.feed, kind=ev.kind, patient_id=ev.patient_id,
+        encounter_id=ev.encounter_id, code_system=ev.code_system, code=ev.code, value=ev.value, unit=ev.unit,
+        event_time=ev.event_time, ingest_time=ev.ingest_time, attrs=ev.attrs, fault_tags=ev.fault_tags,
+        concept_id=concept, unit_ok=unit_ok, plausible=plausible,
+    )  # fmt: skip

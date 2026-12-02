@@ -1,6 +1,7 @@
 import hashlib
 import json
 from collections import defaultdict
+from dataclasses import asdict
 from pathlib import Path
 
 import numpy as np
@@ -65,7 +66,7 @@ class Generator:
         for *_, e in sorted(
             self.buckets.pop(h, []), key=lambda x: x[:3]
         ):  # §4 batch order
-            out.append(RawEvent.model_construct(seq=self.seq, **e))
+            out.append(RawEvent(seq=self.seq, **e))
             self.seq += 1
         return out
 
@@ -74,7 +75,7 @@ def golden_hash(seed: int, hours: int = 48) -> str:
     g, lines = Generator(seed), []
     for _ in range(hours):
         for ev in g.batch():
-            d = ev.model_dump()
+            d = asdict(ev)
             if d["value"] is not None:
                 d["value"] = round(d["value"], 4)
             lines.append(json.dumps(d, sort_keys=True, separators=(",", ":")))

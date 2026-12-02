@@ -85,7 +85,9 @@ def admit_patient(
                 return r.lognormal(*V["tsh"])
         raise ValueError(concept)
 
-    def draw(t: int, panel: tuple[str, ...], **kw) -> None:
+    def draw(t: int, panel: tuple[str, ...], ingest: int | None = None, **kw) -> None:
+        if ingest is None:  # one message per panel: its results arrive together
+            ingest = t + round(r.gamma(*lag))
         for c in panel:
             spec = P["labs"][c]
             u = r.random()
@@ -101,7 +103,7 @@ def admit_patient(
                 if r.random() < noise["null"]
                 else round(float(value(c, t)), spec["decimals"])
             )
-            add("lab", "lab_result", t, code, v, spec["unit"], **kw)
+            add("lab", "lab_result", t, code, v, spec["unit"], ingest, **kw)
 
     def day_times(per_day: float, start_h: int, end_h: int):
         for _ in range(r.poisson(per_day * los / DAY)):
@@ -139,13 +141,13 @@ def admit_patient(
         m for m, p in P["home_meds"].items() if r.random() < p
     ]
     lo, hi = P["home_med_start_days"]
+    ingest = admit + round(
+        r.gamma(*lag)
+    )  # the home-med list is one reconciliation message
     for m in home:
+        start = admit - int(r.integers(lo * DAY, hi * DAY + 1))
         add(
-            "pharmacy",
-            "med_active",
-            admit,
-            meds[m],
-            start_sim_min=admit - int(r.integers(lo * DAY, hi * DAY + 1)),
+            "pharmacy", "med_active", admit, meds[m], ingest=ingest, start_sim_min=start
         )
     if ph["on_heparin"]:
         add("pharmacy", "med_order", admit, meds["heparin"])

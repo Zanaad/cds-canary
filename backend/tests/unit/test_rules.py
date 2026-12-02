@@ -10,7 +10,7 @@ DAY = 1440
 
 
 def ev(kind, concept=None, value=None, t=0, **attrs):
-    return NormalizedEvent.model_construct(
+    return NormalizedEvent(
         seq=t, event_id=str(t), feed="lab", kind=kind, patient_id="P1", encounter_id="E1", code_system="LOINC",
         code="x", value=value, unit=None, event_time=t, ingest_time=t, attrs=attrs, fault_tags=[],
         concept_id=concept, unit_ok=None, plausible=None,
