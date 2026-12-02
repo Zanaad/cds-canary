@@ -1,0 +1,23 @@
+@import "tailwindcss";
+@import "@fontsource-variable/inter";
+@import "@fontsource-variable/jetbrains-mono";
+
+/* §13 tokens */
+@theme {
+  --color-bg: #0b0f14;
+  --color-panel: #111821;
+  --color-border: #1f2a37;
+  --color-text: #e6edf3;
+  --color-muted: #8b98a5;
+  --color-healthy: #3fb950;
+  --color-degraded: #d29922;
+  --color-malfunction: #f85149;
+  --color-notice: #58a6ff;
+  --color-fault: #a371f7;
+  --font-sans: "Inter Variable", sans-serif;
+  --font-mono: "JetBrains Mono Variable", monospace;
+}
+
+body {
+  @apply bg-bg font-sans text-text;
+}
