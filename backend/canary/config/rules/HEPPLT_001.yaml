@@ -1,0 +1,10 @@
+# EDUCATIONAL SIMULATION — NOT FOR CLINICAL USE
+id: HEPPLT_001
+version: 1
+name: Platelet drop on heparin
+criticality: medium
+trigger: {event_kind: lab_result, concept: platelets_blood}
+conditions:
+  - {type: med_active, concept: heparin}
+  - {type: ratio_to_first, concept: platelets_blood, max_ratio: 0.5}
+suppress: {per_patient_minutes: 1440}

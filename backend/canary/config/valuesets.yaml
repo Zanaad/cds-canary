@@ -1,0 +1,13 @@
+# EDUCATIONAL SIMULATION — NOT FOR CLINICAL USE
+# §6 value sets; codes verified against NLM Clinical Tables (LOINC) and RxNav (RxNorm), Phase 1.
+potassium_serum: {codes: ["LOINC:2823-3", "LOINC:6298-4"], allowed_units: [mmol/L, mEq/L], plausible_range: [1.5, 10]}
+creatinine_serum: {codes: ["LOINC:2160-0"], allowed_units: [mg/dL], plausible_range: [0.1, 20]}
+glucose_serum: {codes: ["LOINC:2345-7", "LOINC:2339-0"], allowed_units: [mg/dL], plausible_range: [10, 1500]}
+sodium_serum: {codes: ["LOINC:2951-2"], allowed_units: [mmol/L, mEq/L], plausible_range: [100, 190]}
+platelets_blood: {codes: ["LOINC:777-3"], allowed_units: [10*3/uL, K/uL], plausible_range: [1, 2000]}
+hemoglobin_blood: {codes: ["LOINC:718-7"], allowed_units: [g/dL], plausible_range: [2, 25]}
+lactate: {codes: ["LOINC:2524-7", "LOINC:32693-4"], allowed_units: [mmol/L], plausible_range: [0.2, 30]}
+tsh: {codes: ["LOINC:3016-3"], allowed_units: ["m[IU]/L", mIU/L, uIU/mL], plausible_range: [0.001, 200]}
+amiodarone: {codes: ["RXNORM:703"]}
+heparin: {codes: ["RXNORM:5224"]}
+misc_meds: {codes: ["RXNORM:29046", "RXNORM:6809", "RXNORM:83367", "RXNORM:10582", "RXNORM:6918", "RXNORM:4603", "RXNORM:7646", "RXNORM:11124"]}

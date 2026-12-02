@@ -1,0 +1,8 @@
+# EDUCATIONAL SIMULATION — NOT FOR CLINICAL USE
+id: HYPOGLY_001
+version: 1
+name: Hypoglycemia alert
+criticality: high
+trigger: {event_kind: lab_result, concept: glucose_serum}
+conditions:
+  - {type: value_compare, op: "<", value: 70}

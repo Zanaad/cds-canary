@@ -1,0 +1,10 @@
+# EDUCATIONAL SIMULATION — NOT FOR CLINICAL USE
+id: AMIOTSH_001
+version: 1
+name: Long-term amiodarone without TSH monitoring
+criticality: low
+trigger: {event_kind: chart_open}
+conditions:
+  - {type: med_active, concept: amiodarone, min_duration_minutes: 525600}
+  - {type: no_result_within, concept: tsh, window_minutes: 525600}
+suppress: {per_patient_minutes: 10080}

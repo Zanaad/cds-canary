@@ -1,0 +1,9 @@
+# EDUCATIONAL SIMULATION — NOT FOR CLINICAL USE
+id: HYPERK_001
+version: 1
+name: Severe hyperkalemia alert
+criticality: high
+trigger: {event_kind: lab_result, concept: potassium_serum}
+conditions:
+  - {type: value_compare, op: ">", value: 6.0}
+suppress: {per_patient_minutes: 720}

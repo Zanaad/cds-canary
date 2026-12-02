@@ -1,0 +1,9 @@
+# EDUCATIONAL SIMULATION — NOT FOR CLINICAL USE
+id: AKI_CR_001
+version: 1
+name: Creatinine rise (possible acute kidney injury)
+criticality: high
+trigger: {event_kind: lab_result, concept: creatinine_serum}
+conditions:
+  - {type: delta_from_min, concept: creatinine_serum, window_minutes: 2880, min_increase: 0.3}
+suppress: {per_patient_minutes: 1440}

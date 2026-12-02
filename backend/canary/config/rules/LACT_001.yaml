@@ -1,0 +1,8 @@
+# EDUCATIONAL SIMULATION — NOT FOR CLINICAL USE
+id: LACT_001
+version: 1
+name: Elevated lactate
+criticality: medium
+trigger: {event_kind: lab_result, concept: lactate}
+conditions:
+  - {type: value_compare, op: ">=", value: 4.0}
