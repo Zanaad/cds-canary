@@ -240,3 +240,19 @@ class IncidentManager:
             t,
             max(inc.updated_sim_min, t),
         )
+
+    def rule_status(self, rule_id: str) -> str:  # §8, first match wins
+        live = self.open()
+        malfunction = [i for i in live if i.kind == "malfunction"]
+        if any(rule_id in i.affected_rules for i in malfunction):
+            return "MALFUNCTION"
+        if any(rule_id in i.at_risk_rules for i in malfunction):
+            return "AT_RISK"
+        sev3 = any(s.scope_type == "rule" and s.scope_id == rule_id and s.severity_hint == "SEV3"
+                   and self.det.is_active(s.signal_id) for s in self.signals.values())  # fmt: skip
+        notice = any(
+            rule_id in i.affected_rules
+            for i in live
+            if i.kind == "population_shift_notice"
+        )
+        return "DEGRADED" if sev3 or notice else "HEALTHY"

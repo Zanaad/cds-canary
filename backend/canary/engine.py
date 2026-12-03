@@ -1,7 +1,15 @@
+import asyncio
+import contextlib
+import logging
 from collections import deque
 from collections.abc import Iterable, Iterator
 from heapq import heappop, heappush
 
+import numpy as np
+from starlette.exceptions import HTTPException
+
+from canary.bus import Bus
+from canary.db import Store
 from canary.detect.config import ConfigWatch
 from canary.detect.manager import Detectors
 from canary.incidents.lineage import Lineage
@@ -12,10 +20,12 @@ from canary.pipeline.faults import FaultError, Faults, make_spec, mutate, target
 from canary.pipeline.normalizer import normalize
 from canary.rules.engine import RuleEngine
 from canary.rules.schema import load_rules
+from canary.settings import settings
 from canary.sim.generator import Generator
 from canary.sim.hospital import DAY
 from canary.terminology.registry import Registry
 
+log = logging.getLogger(__name__)
 BUFFER = 7 * DAY  # §3 raw buffer for canary diffs
 
 
@@ -42,6 +52,7 @@ class Engine:
         self.faults = Faults(seed)
         self.journal: list[dict] = []  # §7: journal + seed reproduces a run exactly
         self.pending: list[dict] = []
+        self.applied: list[dict] = []  # journal entries as they took effect
         self.raw: deque = deque()
         self.queue: list[
             tuple[int, int, object]
@@ -133,6 +144,9 @@ class Engine:
                 self._apply(spec, t)
             else:
                 self._restore(spec, t)
+            self.applied.append(
+                {"sim_min": t, "action": e["action"], "fault": spec.model_dump()}
+            )
 
     def _apply(self, spec: FaultSpec, t: int) -> None:
         p = spec.params
@@ -233,3 +247,175 @@ class Engine:
             self.detectors.on_seal(k)
             self._apply_due((k + 1) * SLOT)
             self.incidents.update((k + 1) * SLOT)
+
+    def hour_summary(self, k: int) -> dict:
+        """Rule/concept/feed totals of the hour that ends with sealed slot k (§11 `bucket`)."""
+        b, B = self.buckets, self.detectors.base
+        how = ((k + 1) // 4 - 1) % 168
+        rw, cw, fw = b.window(b.rule, k), b.window(b.concept, k), b.window(b.feed, k)
+        lag = b.lag_p95[:, [(k - i) % len(b.lag_p95[0]) for i in range(4)]]
+        return {
+            "sim_min": (k + 1) * SLOT,
+            "rules": {r: {"fired": int(rw[i, 1]), "expected": round(float(B.fired[i, how]), 3),
+                          "eligible": int(rw[i, 0] - rw[i, 2] - rw[i, 3]), "errors": int(rw[i, 2] + rw[i, 3])}
+                      for r, i in b.rules.items()},
+            "concepts": {c: {"volume": int(cw[i, 0]), "expected": round(float(B.volume[i, how]), 3)}
+                         for c, i in b.concepts.items()},
+            "feeds": {f: {"total": int(fw[i, 0]), "unmapped": int(fw[i, 2]),
+                          "lag_p95": None if np.isnan(lag[i]).all() else float(np.nanmax(lag[i]))}
+                      for f, i in b.feeds.items()},
+        }  # fmt: skip
+
+
+SPEEDS = (5, 15, 30, 60, 120, 360)  # sim-min per wall second (§7)
+TICK = 0.25  # wall seconds per live step; also caps `tick` at 4/s
+
+
+class Runner:
+    """§7 replay states. The one task that owns the engine: steps run in a worker thread while holding `lock`,
+    and API handlers take the same lock, so the event loop never blocks and state is never read mid-step."""
+
+    def __init__(self, bus: Bus, store: Store):
+        self.bus, self.store = bus, store
+        self.lock = asyncio.Lock()
+        self.state, self.speed, self.engine, self.task = "IDLE", 30, None, None
+        self.run_id = self.seed = self.scenario_id = self.error = None
+        self.progress = 0.0
+
+    def info(self) -> dict:
+        return {
+            "state": self.state, "run_id": self.run_id, "seed": self.seed, "scenario_id": self.scenario_id,
+            "speed": self.speed, "warmup_progress": round(self.progress, 3),
+            "sim_min": self.engine.now if self.engine else None, "error": self.error,
+        }  # fmt: skip
+
+    async def start(self, seed: int, scenario_id: str) -> dict:
+        self._require("IDLE")
+        self.seed, self.scenario_id, self.error, self.progress = (
+            seed,
+            scenario_id,
+            None,
+            0.0,
+        )
+        self.run_id = await asyncio.to_thread(
+            self.store.new_run, seed, scenario_id, settings.warmup_days
+        )
+        self.state = "WARMING_UP"
+        self.task = asyncio.create_task(self._main())
+        return self._publish_state()
+
+    async def pause(self) -> dict:
+        self._require("RUNNING")
+        self.state = "PAUSED"
+        return self._publish_state()
+
+    async def resume(self) -> dict:
+        self._require("PAUSED")
+        self.state = "RUNNING"
+        return self._publish_state()
+
+    async def reset(self) -> dict:
+        if self.state == "IDLE":
+            raise HTTPException(409, "nothing to reset")
+        if self.task:
+            self.task.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await self.task
+        self.state, self.engine, self.task, self.progress = "IDLE", None, None, 0.0
+        return self._publish_state()
+
+    def set_speed(self, speed: int) -> dict:
+        self.speed = speed
+        return self._publish_state()
+
+    def _require(self, state: str) -> None:
+        if self.state != state:
+            raise HTTPException(409, f"replay is {self.state}, not {state}")
+
+    def _publish_state(self) -> dict:
+        info = self.info()
+        self.bus.publish("replay.state", info)
+        return info
+
+    async def _main(self) -> None:
+        try:
+            eng = await asyncio.to_thread(Engine, self.seed, settings.warmup_days)
+            days = settings.warmup_days
+            for d in range(days):  # §7 headless warm-up, one sim-day per thread hop
+                await asyncio.to_thread(
+                    lambda d=d: [None for _ in eng.run((d + 1) * DAY)]
+                )
+                self.progress = (d + 1) / days
+                self._publish_state()
+            self.engine, self.state = eng, "RUNNING"
+            self._seen = {
+                "applied": 0,
+                "journal": 0,
+                "changes": 0,
+                "signals": 0,
+                "incidents": {},
+            }
+            self._publish_state()
+            clock = float(eng.now)
+            while True:
+                await asyncio.sleep(TICK)
+                if self.state != "RUNNING":
+                    continue
+                clock += self.speed * TICK
+                async with self.lock:
+                    out = await asyncio.to_thread(self._step, int(clock))
+                for event, data in out:
+                    self.bus.publish(
+                        event, {"run_id": self.run_id, "sim_min": eng.now, **data}
+                    )
+        except asyncio.CancelledError:
+            raise
+        except (
+            Exception
+        ) as e:  # §15: never swallow a detector failure; show it and stop
+            log.exception("replay failed")
+            self.error, self.state = f"DETECTOR_FAILURE: {e}", "PAUSED"
+            self._publish_state()
+
+    def _step(self, until: int) -> list[tuple[str, dict]]:
+        """Advance to `until`; return SSE messages and persist what changed (only when a bucket closed)."""
+        eng, seen = self.engine, self._seen
+        slot0 = eng.buckets.slot
+        for _ in eng.run(until):
+            pass
+        out: list[tuple[str, dict]] = []
+        for e in eng.applied[seen["applied"] :]:
+            out.append(
+                ("fault.applied" if e["action"] == "apply" else "fault.cleared", e)
+            )
+        sigs = [s.model_dump() for s in eng.detectors.signals[seen["signals"] :]]
+        out += [("signal", s) for s in sigs]
+        incs = []
+        for inc in eng.incidents.incidents.values():
+            d, old = inc.model_dump(), seen["incidents"].get(inc.incident_id)
+            if d != old:
+                kind = (
+                    "opened"
+                    if old is None
+                    else "resolved"
+                    if d["status"] == "resolved"
+                    else "updated"
+                )
+                out.append((f"incident.{kind}", d))
+                incs.append(d)
+                seen["incidents"][inc.incident_id] = d
+        buckets = [
+            eng.hour_summary(k)
+            for k in range(slot0, eng.buckets.slot)
+            if (k + 1) % 4 == 0
+        ]
+        out += [("bucket", b) for b in buckets]
+        if eng.buckets.slot > slot0:
+            self.store.save(self.run_id, eng.journal[seen["journal"] :], eng.config.changes[seen["changes"] :],
+                            sigs, incs, buckets)  # fmt: skip
+            seen["journal"], seen["changes"] = len(eng.journal), len(eng.config.changes)
+        seen["applied"], seen["signals"] = len(eng.applied), len(eng.detectors.signals)
+        out.append(
+            ("tick", {"events": eng.events, "speed": self.speed, "state": self.state})
+        )
+        return out

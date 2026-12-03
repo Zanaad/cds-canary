@@ -81,7 +81,7 @@ def test_census_surge_is_not_a_malfunction(warm):
     ] == []
 
 
-def test_journal_replay_reproduces_signals_and_incidents():  # §14 determinism (7-day warm-up keeps it quick)
+def test_journal_replay_reproduces_signals_and_incidents():  # §14 determinism + speed independence
     a = Engine(203, warmup_days=7)
     drain(a, 7 * DAY + 600)
     fault = a.inject("UNIT_MISMATCH")
@@ -90,6 +90,9 @@ def test_journal_replay_reproduces_signals_and_incidents():  # §14 determinism 
     a.clear(fault.fault_id)
     drain(a, 9 * DAY)
     b = Engine(203, warmup_days=7, journal=a.journal)
-    drain(b, 9 * DAY)
+    for t in range(
+        0, 9 * DAY + 37, 37
+    ):  # small, odd steps: results must not depend on replay speed
+        drain(b, min(t, 9 * DAY))
     assert a.incidents.incidents and a.incidents.incidents == b.incidents.incidents
     assert a.detectors.signals == b.detectors.signals

@@ -19,6 +19,7 @@ ENV PATH=/venv/bin:$PATH CANARY_HOST=0.0.0.0
 WORKDIR /app/backend
 COPY backend/canary ./canary
 COPY --from=web /app/frontend/dist /app/frontend/dist
+RUN mkdir data && chown canary data  # SQLite (§3); a volume keeps it across restarts
 USER canary
 EXPOSE 8000
 CMD ["python", "-m", "canary.main"]

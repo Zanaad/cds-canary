@@ -32,4 +32,7 @@ def render(engine) -> str:
            [(f'{{concept="{c}"}}', cw[i, 0]) for c, i in b.concepts.items()])  # fmt: skip
     metric("canary_feed_lag_p95_minutes", "gauge", "Ingest lag p95 in the last 15 min.",
            [(f'{{feed="{f}"}}', b.lag_p95[i, last % RING]) for f, i in b.feeds.items()])  # fmt: skip
+    open_ = engine.incidents.open()
+    metric("canary_open_incidents", "gauge", "Open incidents by severity.",
+           [(f'{{severity="{v}"}}', sum(x.severity == v for x in open_)) for v in ("SEV1", "SEV2", "SEV3", "NOTICE")])  # fmt: skip
     return "\n".join(lines) + "\n"
