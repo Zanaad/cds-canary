@@ -11,8 +11,13 @@ def test_no_eval_or_exec():
             assert not (call and node.func.id in {"eval", "exec"}), path
 
 
-def test_ground_truth_isolation():  # §14: detectors and incidents never see faults
-    for path in [*(SRC / "detect").rglob("*.py"), *(SRC / "incidents").rglob("*.py")]:
+def test_ground_truth_isolation():  # §14: detectors, incidents and triage never see faults
+    ai = [p for p in (SRC / "ai").glob("*.py") if p.name != "train.py"]
+    for path in [
+        *(SRC / "detect").rglob("*.py"),
+        *(SRC / "incidents").rglob("*.py"),
+        *ai,
+    ]:
         for node in ast.walk(ast.parse(path.read_text())):
             if isinstance(node, ast.ImportFrom):
                 assert "faults" not in (node.module or ""), path

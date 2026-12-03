@@ -8,6 +8,9 @@ from heapq import heappop, heappush
 import numpy as np
 from starlette.exceptions import HTTPException
 
+from canary.ai import narrator
+from canary.ai.classifier import triage
+from canary.ai.features import SNAPSHOT, features
 from canary.bus import Bus
 from canary.db import Store
 from canary.detect.config import ConfigWatch
@@ -59,6 +62,10 @@ class Engine:
         ] = []  # §3 ingest queue: (ingest_time, seq, event)
         self.now = 0
         self.events = 0
+        self.triage_features: dict[
+            str, dict
+        ] = {}  # §10 frozen at open + 60: incident id -> features
+        self._triaged: dict[str, tuple] = {}
         for entry in journal:
             self._schedule(
                 entry["sim_min"],
@@ -247,6 +254,25 @@ class Engine:
             self.detectors.on_seal(k)
             self._apply_due((k + 1) * SLOT)
             self.incidents.update((k + 1) * SLOT)
+            self._triage((k + 1) * SLOT)
+
+    def _triage(self, t: int) -> None:
+        """§10: triage at open and on new signals, provisional until open + 60 sim-min, then frozen."""
+        for inc in self.incidents.open():
+            final = t >= inc.opened_sim_min + SNAPSHOT
+            key = (len(inc.signal_ids), final)
+            if (
+                inc.incident_id in self.triage_features
+                or self._triaged.get(inc.incident_id) == key
+            ):
+                continue
+            self._triaged[inc.incident_id] = key
+            sigs = [self.incidents.signals[s] for s in inc.signal_ids]
+            f = features(inc, sigs, self.detectors, self.config.changes)
+            inc.triage = {**triage(f), "provisional": not final, "sim_min": t}
+            inc.narrative = narrator.narrate(narrator.inputs(inc, sigs, inc.triage))
+            if final:
+                self.triage_features[inc.incident_id] = f
 
     def hour_summary(self, k: int) -> dict:
         """Rule/concept/feed totals of the hour that ends with sealed slot k (§11 `bucket`)."""

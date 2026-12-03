@@ -1,5 +1,6 @@
-from typing import Literal
+from typing import Literal, get_args
 
+import numpy as np
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from canary.models import FaultSpec, RawEvent
@@ -101,6 +102,44 @@ CATALOG: dict[str, tuple[str, type[_P], str, str]] = {  # §9 presets (= each mo
     "CENSUS_SURGE": ("Control: flu surge +40% admissions", CensusSurge,
                      "40% more admissions; nothing is broken.", "population-shift notice only, no malfunction"),
 }  # fmt: skip
+
+
+def sample(type_: str, r: np.random.Generator) -> dict:
+    """Random target and magnitude from the §9 training/evaluation ranges."""
+    pick = lambda xs: xs[int(r.integers(len(xs)))]
+    u = lambda a, b: round(float(r.uniform(a, b)), 3)
+    match type_:
+        case "CODE_REMAP":
+            code = "".join(pick("ABCDEFGHJKLMNPQRSTUVWXYZ0123456789") for _ in range(4))
+            return {"concept": pick(get_args(CodeRemap.model_fields["concept"].annotation)),
+                    "fraction": u(0.5, 1.0), "code": f"LAB:{code}"}  # fmt: skip
+        case "MISSING_FIELD":
+            return {"concept": pick(get_args(LAB)), "fraction": u(0.3, 1.0)}
+        case "UNIT_MISMATCH":
+            return {"concept": pick(list(UNITS))}
+        case "THRESHOLD_MUTATION":
+            rules = get_args(ThresholdMutation.model_fields["rule"].annotation)
+            return {"rule": pick(rules), "factor": pick([0.1, 10.0, 0.8, 1.25])}
+        case "FEED_INTERRUPTION":  # whole feed or one emitted concept, 50/50
+            feed = pick(["lab", "pharmacy"])
+            concepts = (
+                get_args(LAB)
+                if feed == "lab"
+                else ("amiodarone", "heparin", "misc_meds")
+            )
+            return {
+                "feed": feed,
+                "concept": pick(concepts) if r.random() < 0.5 else None,
+            }
+        case "LATENCY":
+            return {"delay_minutes": int(r.integers(60, 361)), "ramp_minutes": 60}
+        case "TERMINOLOGY_DRIFT":
+            return {"code": pick(get_args(EMITTED)), "digit": int(r.integers(10))}
+        case "PARTIAL_INGESTION":
+            return {"fraction": u(0.2, 0.6)}
+        case "CENSUS_SURGE":
+            return {"multiplier": u(1.2, 1.6)}
+    raise FaultError(400, f"unknown fault type {type_}")
 
 
 def make_spec(

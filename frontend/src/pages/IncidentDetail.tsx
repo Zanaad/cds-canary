@@ -20,7 +20,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { duration, num, simClock } from "@/lib/format";
+import { duration, label, num, simClock } from "@/lib/format";
 
 export function IncidentDetail() {
   const { id = "" } = useParams();
@@ -78,16 +78,8 @@ export function IncidentDetail() {
             </div>
             <div className="flex flex-col gap-3">
               <BlastRadius inc={inc} />
-              <Card>
-                <CardHeader>
-                  <CardTitle>Triage and narrative</CardTitle>
-                </CardHeader>
-                <CardContent className="text-sm text-muted">
-                  {inc.triage
-                    ? JSON.stringify(inc.triage)
-                    : "Automated triage is not available yet; use the evidence and the blast radius."}
-                </CardContent>
-              </Card>
+              <TriageCard inc={inc} />
+              <NarrativeCard inc={inc} />
               <GroundTruth inc={inc} />
             </div>
           </div>
@@ -195,6 +187,104 @@ const ConceptMini = ({ id }: { id: string }) => {
     </QueryState>
   );
 };
+
+function TriageCard({ inc }: { inc: Detail }) {
+  const t = inc.triage;
+  const probs = t
+    ? Object.entries(t.probabilities)
+        .filter(([, p]) => p > 0)
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 5)
+    : [];
+  return (
+    <Card>
+      <CardHeader>
+        <div className="flex items-center gap-2">
+          <CardTitle>Triage</CardTitle>
+          {t && (
+            <Badge variant={t.provisional ? "degraded" : "outline"}>
+              {t.provisional ? "provisional" : "final"}
+            </Badge>
+          )}
+        </div>
+        {t && (
+          <CardDescription>
+            {t.method === "model"
+              ? `Classifier ${t.model_version}`
+              : "Decision table"}{" "}
+            · {simClock(t.sim_min)}
+          </CardDescription>
+        )}
+      </CardHeader>
+      <CardContent className="flex flex-col gap-2 text-sm">
+        {!t ? (
+          <p className="text-muted">Triage runs when the incident opens.</p>
+        ) : (
+          <>
+            {probs.map(([cause, p]) => (
+              <div key={cause}>
+                <div className="flex justify-between text-xs">
+                  <span className={cause === t.top_cause ? "" : "text-muted"}>
+                    {label(cause)}
+                  </span>
+                  <Mono>{p.toFixed(2)}</Mono>
+                </div>
+                <div className="h-1.5 rounded bg-border">
+                  <div
+                    className={
+                      cause === t.top_cause
+                        ? "h-1.5 rounded bg-notice"
+                        : "h-1.5 rounded bg-muted"
+                    }
+                    style={{ width: `${p * 100}%` }}
+                  />
+                </div>
+              </div>
+            ))}
+            <div className="flex flex-wrap gap-1 pt-1">
+              {t.top_features.map((f) => (
+                <Badge key={f} className="font-mono font-normal">
+                  {f}
+                </Badge>
+              ))}
+            </div>
+          </>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+function NarrativeCard({ inc }: { inc: Detail }) {
+  const n = inc.narrative;
+  if (!n) return null;
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Summary</CardTitle>
+        <CardDescription>
+          Generated from the evidence by a template — verify against the
+          evidence.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-3 text-sm">
+        <p>{n.summary}</p>
+        <div>
+          <p className="text-xs text-muted">Recommended checks</p>
+          <ul className="list-disc pl-4">
+            {n.recommended_checks.map((c) => (
+              <li key={c.id}>{c.text}</li>
+            ))}
+          </ul>
+        </div>
+        <p className="text-xs text-muted">{n.uncertainty}</p>
+        <p className="font-mono text-xs text-muted">
+          evidence: {n.evidence_ids.join(", ")}
+        </p>
+      </CardContent>
+    </Card>
+  );
+}
 
 function BlastRadius({ inc }: { inc: Detail }) {
   const rows: [string, string[], string][] = [

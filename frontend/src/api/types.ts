@@ -152,6 +152,25 @@ export interface Signal {
   severity_hint: Severity;
 }
 
+export interface Triage {
+  method: "model" | "decision_table";
+  probabilities: Record<string, number>;
+  top_cause: string;
+  top_features: string[];
+  model_version: string | null;
+  provisional: boolean;
+  sim_min: number;
+}
+
+export interface Narrative {
+  method: "template";
+  summary: string;
+  probable_cause: string;
+  evidence_ids: string[];
+  recommended_checks: { id: string; text: string }[];
+  uncertainty: string;
+}
+
 export interface Incident {
   incident_id: string;
   status: "open" | "acknowledged" | "resolved";
@@ -167,8 +186,8 @@ export interface Incident {
   updated_sim_min: number;
   resolved_sim_min: number | null;
   signal_ids: string[];
-  triage: Record<string, unknown> | null;
-  narrative: Record<string, unknown> | null;
+  triage: Triage | null;
+  narrative: Narrative | null;
   merged_into: string | null;
 }
 

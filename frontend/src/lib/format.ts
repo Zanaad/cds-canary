@@ -36,6 +36,12 @@ export function num(x: number | null | undefined, digits = 0): string {
   return x == null || !Number.isFinite(x) ? "—" : x.toFixed(digits);
 }
 
+/** FEED_INTERRUPTION → "Feed interruption" */
+export function label(id: string): string {
+  const s = id.toLowerCase().replaceAll("_", " ");
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
 /** Minimal YAML for plain rule definitions (objects, arrays, scalars). */
 export function toYaml(value: unknown, indent = 0): string {
   const sp = " ".repeat(indent);

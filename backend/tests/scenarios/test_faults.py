@@ -1,4 +1,5 @@
 import copy
+import pickle
 
 import pytest
 
@@ -56,9 +57,18 @@ def test_fault_matrix(
     drain(eng, ONSET + deadline + 60)
     sig = next(s for s in eng.detectors.signals if s.sim_min >= ONSET)
     assert sig.detector in first and sig.sim_min <= ONSET + deadline, sig
-    assert root in {
-        i.root_node for i in eng.incidents.open() if i.kind == "malfunction"
-    }
+    inc = next(
+        i
+        for i in eng.incidents.open()
+        if i.root_node == root and i.kind == "malfunction"
+    )
+    tri = (
+        inc.triage
+    )  # §12 Phase 6: final triage names the injected type; code faults may swap
+    code = {"CODE_REMAP", "TERMINOLOGY_DRIFT"}
+    assert not tri["provisional"] and (
+        tri["top_cause"] == ftype or {tri["top_cause"], ftype} <= code
+    ), tri
     drain(eng, max(eng.now, ONSET + DAY))
     assert all(
         i.merged_into
@@ -82,13 +92,22 @@ def test_census_surge_is_not_a_malfunction(warm):
 
 
 def test_journal_replay_reproduces_signals_and_incidents():  # §14 determinism + speed independence
+    def scenario(eng: Engine) -> None:
+        fault = eng.inject("UNIT_MISMATCH")
+        eng.inject("THRESHOLD_MUTATION", {"rule": "LACT_001", "factor": 0.1})
+        drain(eng, 8 * DAY)
+        eng.clear(fault.fault_id)
+        drain(eng, 9 * DAY)
+
     a = Engine(203, warmup_days=7)
     drain(a, 7 * DAY + 600)
-    fault = a.inject("UNIT_MISMATCH")
-    a.inject("THRESHOLD_MUTATION", {"rule": "LACT_001", "factor": 0.1})
-    drain(a, 8 * DAY)
-    a.clear(fault.fault_id)
-    drain(a, 9 * DAY)
+    c = pickle.loads(
+        pickle.dumps(a)
+    )  # §10: a run resumed from a snapshot equals one straight through
+    scenario(a)
+    scenario(c)
+    assert a.incidents.incidents == c.incidents.incidents
+    assert a.detectors.signals == c.detectors.signals
     b = Engine(203, warmup_days=7, journal=a.journal)
     for t in range(
         0, 9 * DAY + 37, 37

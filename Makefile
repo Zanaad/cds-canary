@@ -27,7 +27,10 @@ lint: $(STAMP) frontend/node_modules
 calibrate: $(STAMP)
 	cd backend && .venv/bin/python -m canary.eval.calibrate
 
+train: $(STAMP)
+	cd backend && .venv/bin/python -m canary.ai.train --jobs 4
+
 docker:
 	docker compose up --build
 
-.PHONY: dev test lint calibrate docker
+.PHONY: dev test lint calibrate train docker

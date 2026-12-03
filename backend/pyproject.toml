@@ -10,7 +10,7 @@ dependencies = [
     "sqlalchemy>=2",
     "numpy",
     "scipy",
-    "scikit-learn",
+    "scikit-learn>=1.9,<1.10",  # ai/model.joblib is only loaded by the minor version that built it
     "pyyaml",
 ]
 

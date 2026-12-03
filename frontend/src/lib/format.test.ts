@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { axisTime, duration, hhmm, num, pct, simClock, toYaml } from "./format";
+import {
+  axisTime,
+  duration,
+  label,
+  hhmm,
+  num,
+  pct,
+  simClock,
+  toYaml,
+} from "./format";
 
 describe("formatters", () => {
   it("formats sim time from the Monday epoch", () => {
@@ -18,6 +27,7 @@ describe("formatters", () => {
     expect(pct(0.0423)).toBe("4.2%");
     expect(pct(null)).toBe("—");
     expect(num(Number.NaN)).toBe("—");
+    expect(label("FEED_INTERRUPTION")).toBe("Feed interruption");
   });
 
   it("renders a rule as YAML", () => {

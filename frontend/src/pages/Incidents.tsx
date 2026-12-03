@@ -14,7 +14,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { simClock } from "@/lib/format";
+import { label, simClock } from "@/lib/format";
 
 export function Incidents() {
   const [status, setStatus] = useState<"open" | "all">("open");
@@ -46,6 +46,7 @@ export function Incidents() {
                   <TableHead>Severity</TableHead>
                   <TableHead>Incident</TableHead>
                   <TableHead>Root</TableHead>
+                  <TableHead>Probable cause</TableHead>
                   <TableHead>Rules affected / at risk</TableHead>
                   <TableHead>Status</TableHead>
                   <TableHead>Opened</TableHead>
@@ -73,6 +74,12 @@ export function Incidents() {
                     </TableCell>
                     <TableCell className="font-mono text-xs">
                       {i.root_node}
+                    </TableCell>
+                    <TableCell className="text-xs">
+                      {i.triage ? label(i.triage.top_cause) : "—"}
+                      {i.triage?.provisional && (
+                        <span className="text-muted"> (provisional)</span>
+                      )}
                     </TableCell>
                     <TableCell className="font-mono text-xs">
                       {i.affected_rules.length} / {i.at_risk_rules.length}
