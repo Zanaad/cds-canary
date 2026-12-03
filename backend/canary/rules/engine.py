@@ -11,12 +11,26 @@ log = logging.getLogger(__name__)
 
 class RuleEngine:
     def __init__(self, rules: list[Rule]):
+        self.versions: dict[str, list[Rule]] = {
+            r.id: [r] for r in rules
+        }  # §6: old versions are kept
+        self.patients = PatientStore()
+        self._index()
+
+    @property
+    def current(self) -> list[Rule]:
+        return [v[-1] for v in self.versions.values()]
+
+    def replace(self, rule: Rule) -> None:
+        self.versions[rule.id].append(rule)
+        self._index()
+
+    def _index(self) -> None:
         self.by_trigger: dict[tuple[str, str | None], list[Rule]] = defaultdict(list)
-        for rule in rules:
+        for rule in self.current:
             self.by_trigger[(rule.trigger.event_kind, rule.trigger.concept)].append(
                 rule
             )
-        self.patients = PatientStore()
 
     def process(self, ev: NormalizedEvent) -> list[RuleEvaluation]:
         p = self.patients.get(ev.encounter_id)

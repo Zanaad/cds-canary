@@ -1,5 +1,6 @@
 import hashlib
 import json
+import math
 from collections import defaultdict
 from dataclasses import asdict
 from pathlib import Path
@@ -27,6 +28,12 @@ class Generator:
     def __init__(self, seed: int, params: dict | None = None):
         self.seed, self.P = seed, params or load_params()
         self.hour = self.serial = self.seq = 0
+        self.surge_serial = (
+            10**6
+        )  # surge patients get their own serials, so the base hospital is unchanged
+        self.surges: dict[
+            str, list
+        ] = {}  # fault id -> [start, end | None, multiplier] (CENSUS_SURGE)
         self.buckets: dict[int, list] = defaultdict(list)
         r = rng(
             seed, "census"
@@ -35,8 +42,11 @@ class Generator:
             los = los_minutes(self.P, r, length_biased=True)
             self._admit(-int(r.integers(0, los)), los)
 
-    def _admit(self, admit: int, los: int | None = None) -> None:
-        serial, self.serial = self.serial, self.serial + 1
+    def _admit(self, admit: int, los: int | None = None, surge: bool = False) -> None:
+        if surge:
+            serial, self.surge_serial = self.surge_serial, self.surge_serial + 1
+        else:
+            serial, self.serial = self.serial, self.serial + 1
         r = rng(self.seed, "patient", serial)
         events = admit_patient(serial, admit, los or los_minutes(self.P, r), self.P, r)
         for i, e in enumerate(events):
@@ -62,6 +72,15 @@ class Generator:
         )
         for t in np.sort(h * 60 + r.integers(0, 60, r.poisson(rate))):
             self._admit(int(t))
+        m = math.prod(
+            x
+            for s, e, x in self.surges.values()
+            if s <= h * 60 and (e is None or h * 60 < e)
+        )
+        if m > 1:  # §4 census surge: extra admissions from their own stream
+            r = rng(self.seed, "surge", h)
+            for t in np.sort(h * 60 + r.integers(0, 60, r.poisson(rate * (m - 1)))):
+                self._admit(int(t), surge=True)
         out = []
         for *_, e in sorted(
             self.buckets.pop(h, []), key=lambda x: x[:3]

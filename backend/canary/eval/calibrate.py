@@ -13,7 +13,7 @@ SEEDS, DAYS, WARMUP = (
 
 
 def observe(seed: int) -> dict[str, float]:
-    eng = Engine(seed, WARMUP, thresholds={})
+    eng = Engine(seed, WARMUP, calibrating=True)
     for _ in eng.run((WARMUP + DAYS) * DAY):
         pass
     return eng.detectors.max_stats

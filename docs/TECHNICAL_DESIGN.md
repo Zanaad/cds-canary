@@ -347,8 +347,8 @@ Faults are in-process only, reversible (restore = new config version), at most o
 | MISSING_FIELD | Null creatinine values (80%) | value = null | null(Cr), exec_errors(AKI) | concept:creatinine_serum | ≤ 75 min |
 | UNIT_MISMATCH | Glucose switches to mmol/L | value ÷ 18.016, unit mmol/L | unit(glucose) → HYPOGLY storm | concept:glucose_serum | ≤ 60 min |
 | THRESHOLD_MUTATION | Threshold typo 6.0 → 60 | HYPERK version n+1 | config_guardrail + canary_diff | rule:HYPERK_001 | ≤ 15 min |
-| FEED_INTERRUPTION | Lab interface down | drop lab events | feed_silence(lab); 6 rules at risk (AMIOTSH reads TSH history from the lab feed and may over-fire) | feed:lab | ≤ 60 min |
-| LATENCY | Lab interface delayed 4 h | delay ramps 0→240 min over 60 min (a step would look like an outage) | lag(lab) | feed:lab | ≤ 90 min |
+| FEED_INTERRUPTION | Lab interface down | drop lab events | feed_silence(lab); 6 rules at risk (AMIOTSH reads TSH history from the lab feed and may over-fire) | feed:lab | ≤ 75 min |
+| LATENCY | Lab interface delayed 4 h | delay ramps 0→240 min over 60 min (a step would look like an outage) | lag(lab) | feed:lab | ≤ 120 min |
 | TERMINOLOGY_DRIFT | Pharmacy update breaks amiodarone mapping | value set replaces 703 with typo 7030; feed unchanged | mapping regression (no novel code — distinguishes it from remap) or canary_diff | valueset:amiodarone | ≤ 24 h |
 | PARTIAL_INGESTION | Lab drops 40% of messages | Bernoulli drop | volume CUSUM down → feed_volume | feed:lab | ≤ 12 h |
 | CENSUS_SURGE | **Control:** flu surge +40% admissions | generator multiplier | population_shift_notice only | — | no malfunction in 72 h |

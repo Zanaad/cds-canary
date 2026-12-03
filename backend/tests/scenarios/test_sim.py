@@ -32,3 +32,4 @@ def test_healthy_14_days_raise_no_sev1_or_sev2(seed):  # §12 Phase 3
         s for s in eng.detectors.signals if s.severity_hint in ("SEV1", "SEV2")
     ] == []
     assert 'canary_rule_expected_per_hour{rule="HYPERK_001"}' in render(eng)
+    assert eng.incidents.incidents == {}

@@ -20,10 +20,14 @@ class Cusum:
         self.S = max(0.0, self.S + x * self.log_rho - (self.rho - 1) * lam)
         if self.S < h / 2:
             self.armed = True
-        if self.armed and self.S > h:
+        fired = self.armed and self.S > h
+        if fired:
             self.armed = False
-            return True
-        return False
+        if (
+            not self.armed
+        ):  # bounded after an alarm, so recovery shows within hours (docs/DECISIONS.md)
+            self.S = min(self.S, h)
+        return fired
 
 
 class Silence:

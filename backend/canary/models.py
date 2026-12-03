@@ -46,6 +46,9 @@ class RuleEvaluation:
     error_code: str | None = None
 
 
+Severity = Literal["SEV1", "SEV2", "SEV3", "NOTICE"]
+
+
 class Signal(BaseModel):
     signal_id: str
     detector: str
@@ -58,4 +61,39 @@ class Signal(BaseModel):
     observed: float | None
     expected: float | None
     details: dict
-    severity_hint: Literal["SEV1", "SEV2", "SEV3", "NOTICE"]
+    severity_hint: Severity
+
+
+FaultType = Literal[
+    "CODE_REMAP", "MISSING_FIELD", "UNIT_MISMATCH", "THRESHOLD_MUTATION", "FEED_INTERRUPTION",
+    "LATENCY", "TERMINOLOGY_DRIFT", "PARTIAL_INGESTION", "CENSUS_SURGE",
+]  # fmt: skip
+
+
+class FaultSpec(BaseModel):
+    fault_id: str
+    type: FaultType
+    params: dict
+    start_sim_min: int
+    end_sim_min: int | None = None
+    source: Literal["ui", "scenario"]
+
+
+class Incident(BaseModel):
+    incident_id: str
+    status: Literal["open", "acknowledged", "resolved"] = "open"
+    kind: Literal["malfunction", "population_shift_notice"]
+    severity: Severity
+    title: str
+    root_node: str
+    affected_rules: list[str] = []
+    at_risk_rules: list[str] = []
+    affected_concepts: list[str] = []
+    affected_feeds: list[str] = []
+    opened_sim_min: int
+    updated_sim_min: int
+    resolved_sim_min: int | None = None
+    signal_ids: list[str] = []
+    triage: dict | None = None
+    narrative: dict | None = None
+    merged_into: str | None = None  # set when absorbed by a feed-wide incident (§8)
