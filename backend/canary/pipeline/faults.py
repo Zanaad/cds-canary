@@ -80,20 +80,27 @@ class CensusSurge(_P):
     multiplier: float = Field(1.4, gt=1, le=3)
 
 
-CATALOG: dict[str, tuple[str, type[_P]]] = {  # §9 presets = each model's defaults
-    "CODE_REMAP": ("Remap potassium code", CodeRemap),
-    "MISSING_FIELD": ("Null creatinine values (80%)", MissingField),
-    "UNIT_MISMATCH": ("Glucose switches to mmol/L", UnitMismatch),
-    "THRESHOLD_MUTATION": ("Threshold typo 6.0 → 60", ThresholdMutation),
-    "FEED_INTERRUPTION": ("Lab interface down", FeedInterruption),
-    "LATENCY": ("Lab interface delayed 4 h", Latency),
-    "TERMINOLOGY_DRIFT": (
-        "Pharmacy update breaks amiodarone mapping",
-        TerminologyDrift,
-    ),
-    "PARTIAL_INGESTION": ("Lab drops 40% of messages", PartialIngestion),
-    "CENSUS_SURGE": ("Control: flu surge +40% admissions", CensusSurge),
-}
+CATALOG: dict[str, tuple[str, type[_P], str, str]] = {  # §9 presets (= each model's defaults): mechanism, expected
+    "CODE_REMAP": ("Remap potassium code", CodeRemap,
+                   "Potassium results arrive with the local code LAB:K2.", "unmapped(lab) + novel code → root potassium"),
+    "MISSING_FIELD": ("Null creatinine values (80%)", MissingField,
+                      "80% of creatinine results arrive without a value.", "null(creatinine), exec errors(AKI)"),
+    "UNIT_MISMATCH": ("Glucose switches to mmol/L", UnitMismatch,
+                      "Glucose values ÷ 18.016, unit mmol/L; rules do not convert units.", "unit(glucose) → HYPOGLY storm"),
+    "THRESHOLD_MUTATION": ("Threshold typo 6.0 → 60", ThresholdMutation,
+                           "HYPERK_001 gets a new version with threshold × 10.", "config guardrail + canary diff"),
+    "FEED_INTERRUPTION": ("Lab interface down", FeedInterruption,
+                          "Every lab message is dropped.", "feed silence(lab); all rules at risk"),
+    "LATENCY": ("Lab interface delayed 4 h", Latency,
+                "Lab delay ramps from 0 to 240 min over 60 min.", "lag(lab)"),
+    "TERMINOLOGY_DRIFT": ("Pharmacy update breaks amiodarone mapping", TerminologyDrift,
+                          "The amiodarone value set replaces 703 with 7030; the feed still sends 703.",
+                          "canary diff / mapping regression → root amiodarone value set"),
+    "PARTIAL_INGESTION": ("Lab drops 40% of messages", PartialIngestion,
+                          "40% of lab messages are dropped at random.", "volume down on lab concepts → feed volume"),
+    "CENSUS_SURGE": ("Control: flu surge +40% admissions", CensusSurge,
+                     "40% more admissions; nothing is broken.", "population-shift notice only, no malfunction"),
+}  # fmt: skip
 
 
 def make_spec(

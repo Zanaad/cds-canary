@@ -4,9 +4,10 @@ import numpy as np
 from fastapi import APIRouter, Query, Request
 from scipy.stats import poisson
 
-from canary.api import Engine, live, require, runner
+from canary.api import Engine, fault_timeline, live, require, runner
 from canary.detect.config import content_hash
-from canary.incidents.lineage import FEED_OF_SYSTEM
+from canary.detect.poisson import LN10
+from canary.incidents.lineage import FEED_OF_SYSTEM, RANK
 from canary.metrics.buckets import FEEDS, RING, SLOT
 
 router = APIRouter(prefix="/api")
@@ -39,19 +40,7 @@ async def overview(request: Request) -> dict:
     async with live(request) as eng:
         b, open_ = eng.buckets, eng.incidents.open()
         fw = b.window(b.feed, b.slot - 1)
-        latency = None
-        started = sorted(
-            (s for s in eng.faults.specs.values() if s.start_sim_min <= eng.now),
-            key=lambda s: s.start_sim_min,
-        )
-        if started:
-            f = started[-1]
-            hits = [i.opened_sim_min for i in eng.incidents.incidents.values()
-                    if i.kind == "malfunction" and i.opened_sim_min >= f.start_sim_min]  # fmt: skip
-            latency = {
-                "fault_id": f.fault_id,
-                "minutes": min(hits) - f.start_sim_min if hits else None,
-            }
+        started = [s for s in eng.faults.specs.values() if s.start_sim_min <= eng.now]
         return {
             "sim_min": eng.now,
             "rules_by_status": Counter(
@@ -61,7 +50,9 @@ async def overview(request: Request) -> dict:
             "events_last_hour": int(fw[:, 0].sum()),
             "events_total": eng.events,
             "active_faults": [s.model_dump() for s in eng.faults.active.values()],
-            "last_detection_latency": latency,
+            "last_detection_latency": fault_timeline(eng, started[-1])
+            if started
+            else None,
             "detector_failure": runner(request).error,
         }
 
@@ -70,13 +61,22 @@ async def overview(request: Request) -> dict:
 async def rules(request: Request) -> list[dict]:
     async with live(request) as eng:
         b, B, k = eng.buckets, eng.detectors.base, eng.buckets.slot - 1
-        rw = b.window(b.rule, k)
-        return [
-            {"id": r.id, "name": r.name, "version": r.version, "criticality": r.criticality,
-             "status": eng.incidents.rule_status(r.id), "fired_last_hour": int(rw[b.rules[r.id], 1]),
-             "expected_per_hour": round(float(B.fired[b.rules[r.id], _how(k - (k + 1) % 4)]), 3)}
-            for r in eng.rules.current
-        ]  # fmt: skip
+        day = b.window(b.rule, k, 96)
+        out = []
+        for r in eng.rules.current:
+            i = b.rules[r.id]
+            slots = np.arange(max(0, k - RING + 1), k + 1)
+            fired_at = np.nonzero(b.rule[i, 1, slots % RING])[0]
+            eligible = int(day[i, 0] - day[i, 2] - day[i, 3])
+            out.append({
+                "id": r.id, "name": r.name, "version": r.version, "criticality": r.criticality,
+                "status": eng.incidents.rule_status(r.id),
+                "fired_24h": int(day[i, 1]), "expected_24h": round(float(sum(B.fired[i, _how(k - 4 * h)] for h in range(24))), 2),
+                "ratio_24h": round(day[i, 1] / eligible, 4) if eligible else None, "baseline_ratio": round(float(B.p_ratio[i]), 4),
+                "errors_24h": int(day[i, 2]), "skipped_24h": int(day[i, 3]),
+                "last_fired_sim_min": int(slots[fired_at[-1]] + 1) * SLOT if fired_at.size else None,
+            })  # fmt: skip
+        return out
 
 
 @router.get("/rules/{rule_id}")
@@ -85,13 +85,30 @@ async def rule(request: Request, rule_id: str) -> dict:
         r = require(
             next((x for x in eng.rules.current if x.id == rule_id), None), "rule"
         )
+        det, node = eng.detectors, f"rule:{rule_id}"
+        st = det.out[rule_id]
+        state = {
+            name: {"S": round(c.S, 3), "h": det._thr(name, node)}
+            for name, c in (
+                ("cusum_up", st.counts.up),
+                ("cusum_down", st.counts.down),
+                ("ratio_up", st.ratio_up),
+                ("ratio_down", st.ratio_down),
+            )
+        }
+        state["silence"] = {
+            "S": round(st.silence.Lambda / LN10, 3),
+            "h": det._thr("silence", node),
+        }
         incs = [
             i.incident_id
             for i in eng.incidents.incidents.values()
             if rule_id in i.affected_rules + i.at_risk_rules
         ]
-        return r.model_dump() | {"status": eng.incidents.rule_status(rule_id),
-                                 "active_signals": _active(eng, f"rule:{rule_id}"), "incidents": incs}  # fmt: skip
+        return r.model_dump() | {
+            "status": eng.incidents.rule_status(rule_id), "active_signals": _active(eng, node), "incidents": incs,
+            "detectors": state, "lineage": sorted(eng.lineage.up[rule_id], key=lambda n: RANK[n.split(":", 1)[0]]),
+        }  # fmt: skip
 
 
 @router.get("/rules/{rule_id}/timeseries")
@@ -118,8 +135,29 @@ async def rule_timeseries(
             for s in eng.detectors.signals
             if f"{s.scope_type}:{s.scope_id}" == node and s.sim_min >= since
         ]
-        markers += [{"sim_min": c["sim_min"], "kind": "config", "label": f"v{c['version']} {c['kind']}"}
-                    for c in eng.config.changes if c["node"] == node and c["sim_min"] >= since]  # fmt: skip
+        markers += [
+            {
+                "sim_min": c["sim_min"],
+                "kind": "config",
+                "label": f"v{c['version']} {c['kind']}",
+            }
+            for c in eng.config.changes
+            if c["node"] == node and c["sim_min"] >= since
+        ]
+        markers += [
+            {
+                "sim_min": i.opened_sim_min,
+                "kind": "incident",
+                "label": i.incident_id,
+                "severity": i.severity,
+            }
+            for i in eng.incidents.incidents.values()
+            if rule_id in i.affected_rules + i.at_risk_rules
+            and i.opened_sim_min >= since
+            and not i.merged_into
+        ]
+        markers += [{"sim_min": e["sim_min"], "kind": "fault", "label": f"{e['fault']['type']} {e['action']}"}
+                    for e in eng.applied if e["sim_min"] >= since]  # fmt: skip
         return {
             "rule_id": rule_id,
             "points": points,

@@ -3,7 +3,7 @@ from typing import Literal
 from fastapi import APIRouter, Request
 from starlette.exceptions import HTTPException
 
-from canary.api import live, require
+from canary.api import fault_timeline, live, require
 
 router = APIRouter(prefix="/api/incidents")
 
@@ -30,7 +30,10 @@ async def incident(request: Request, incident_id: str) -> dict:
             | {"active": eng.detectors.is_active(s)}
             for s in inc.signal_ids
         ]
-        return inc.model_dump() | {"signals": sigs}
+        end = inc.resolved_sim_min or eng.now
+        truth = [fault_timeline(eng, f) for f in eng.faults.specs.values()
+                 if f.start_sim_min <= end and (f.end_sim_min is None or f.end_sim_min >= inc.opened_sim_min - 180)]  # fmt: skip
+        return inc.model_dump() | {"signals": sigs, "ground_truth": truth}
 
 
 async def _set(request: Request, incident_id: str, status: str) -> dict:

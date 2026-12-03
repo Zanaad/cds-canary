@@ -16,8 +16,9 @@ dev: $(STAMP) frontend/node_modules
 	(cd frontend && npm run dev) & \
 	wait
 
-test: $(STAMP)
+test: $(STAMP) frontend/node_modules
 	cd backend && .venv/bin/pytest -q
+	cd frontend && npm test
 
 lint: $(STAMP) frontend/node_modules
 	cd backend && .venv/bin/ruff check . && .venv/bin/ruff format --check .

@@ -80,9 +80,21 @@ async def metrics(request: Request) -> str:
         return render(r.engine)
 
 
+class SPA(
+    StaticFiles
+):  # client-side routes (/rules/X) get index.html; /api paths keep their JSON 404
+    async def get_response(self, path: str, scope):
+        try:
+            return await super().get_response(path, scope)
+        except HTTPException as e:
+            if e.status_code != 404 or path.startswith("api"):
+                raise
+            return await super().get_response("index.html", scope)
+
+
 DIST = Path(__file__).parents[2] / "frontend" / "dist"
 if DIST.is_dir():
-    app.mount("/", StaticFiles(directory=DIST, html=True))
+    app.mount("/", SPA(directory=DIST, html=True))
 
 if __name__ == "__main__":
     uvicorn.run(

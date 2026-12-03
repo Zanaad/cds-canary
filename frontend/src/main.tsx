@@ -1,14 +1,46 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+import { BrowserRouter, Route, Routes } from "react-router-dom";
+import { Layout } from "@/components/Layout";
+import { Chaos } from "@/pages/Chaos";
+import { IncidentDetail } from "@/pages/IncidentDetail";
+import { Incidents } from "@/pages/Incidents";
+import { Overview } from "@/pages/Overview";
+import { RuleDetail } from "@/pages/RuleDetail";
+import { Rules } from "@/pages/Rules";
+import { useStreamConnection } from "@/stream/store";
 import "./index.css";
+
+// Data refreshes on SSE events (stream/store.ts), not on timers or focus.
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: { retry: 1, refetchOnWindowFocus: false, staleTime: Infinity },
+  },
+});
+
+function App() {
+  useStreamConnection();
+  return (
+    <Routes>
+      <Route element={<Layout />}>
+        <Route index element={<Overview />} />
+        <Route path="rules" element={<Rules />} />
+        <Route path="rules/:id" element={<RuleDetail />} />
+        <Route path="incidents" element={<Incidents />} />
+        <Route path="incidents/:id" element={<IncidentDetail />} />
+        <Route path="chaos" element={<Chaos />} />
+      </Route>
+    </Routes>
+  );
+}
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <header className="flex h-12 items-center gap-3 border-b border-border bg-panel px-4">
-      <span className="font-semibold">CDS Canary</span>
-      <span className="rounded border border-text px-2 py-0.5 font-mono text-xs font-semibold">
-        SIMULATION — NOT FOR CLINICAL USE
-      </span>
-    </header>
+    <QueryClientProvider client={queryClient}>
+      <BrowserRouter>
+        <App />
+      </BrowserRouter>
+    </QueryClientProvider>
   </StrictMode>,
 );

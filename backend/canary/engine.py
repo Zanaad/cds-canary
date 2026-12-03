@@ -285,7 +285,7 @@ class Runner:
     def info(self) -> dict:
         return {
             "state": self.state, "run_id": self.run_id, "seed": self.seed, "scenario_id": self.scenario_id,
-            "speed": self.speed, "warmup_progress": round(self.progress, 3),
+            "speed": self.speed, "warmup_progress": round(self.progress, 3), "warmup_days": settings.warmup_days,
             "sim_min": self.engine.now if self.engine else None, "error": self.error,
         }  # fmt: skip
 

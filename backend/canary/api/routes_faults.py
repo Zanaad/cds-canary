@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Request
 from pydantic import BaseModel, ConfigDict
 
-from canary.api import live
+from canary.api import fault_timeline, live
 from canary.models import FaultSpec, FaultType
 from canary.pipeline.faults import CATALOG
 
@@ -17,26 +17,18 @@ class FaultBody(BaseModel):
 @router.get("/catalog")
 def catalog() -> list[dict]:
     return [
-        {
-            "type": t,
-            "label": label,
-            "defaults": model().model_dump(),
-            "schema": model.model_json_schema(),
-        }
-        for t, (label, model) in CATALOG.items()
-    ]
+        {"type": t, "label": label, "mechanism": mechanism, "expected": expected,
+         "defaults": model().model_dump(), "schema": model.model_json_schema()}
+        for t, (label, model, mechanism, expected) in CATALOG.items()
+    ]  # fmt: skip
 
 
 @router.get("/active")
 async def active(
     request: Request,
-) -> list[dict]:  # scheduled, active, or clearing at the next boundary
+) -> list[dict]:  # every fault of the run, newest first, with its detection timeline
     async with live(request) as eng:
-        return [
-            s.model_dump()
-            for s in eng.faults.specs.values()
-            if s.end_sim_min is None or s.end_sim_min > eng.now
-        ]
+        return [fault_timeline(eng, s) for s in reversed(eng.faults.specs.values())]
 
 
 @router.post("", status_code=201)
