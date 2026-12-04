@@ -1,5 +1,6 @@
 import {
   Activity,
+  BarChart3,
   FlaskConical,
   LayoutDashboard,
   ListChecks,
@@ -9,7 +10,7 @@ import {
   Siren,
 } from "lucide-react";
 import { useState } from "react";
-import { NavLink, Outlet } from "react-router-dom";
+import { NavLink, Outlet, useMatch } from "react-router-dom";
 import { actions, useAction } from "@/api/client";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -22,12 +23,14 @@ const NAV = [
   { to: "/rules", label: "Rules", icon: ListChecks },
   { to: "/incidents", label: "Incidents", icon: Siren },
   { to: "/chaos", label: "Chaos", icon: FlaskConical },
+  { to: "/evaluation", label: "Evaluation", icon: BarChart3 },
 ];
 const SPEEDS = [5, 15, 30, 60, 120, 360];
 
 export function Layout() {
   const replay = useStream((s) => s.replay);
   const live = replay?.state === "RUNNING" || replay?.state === "PAUSED";
+  const always = useMatch("/evaluation") != null; // stored results, no replay needed
   return (
     <div className="flex h-screen">
       <nav className="flex w-48 shrink-0 flex-col gap-1 border-r border-border bg-panel p-3">
@@ -58,7 +61,7 @@ export function Layout() {
           </div>
         )}
         <main className="relative min-h-0 flex-1 overflow-auto p-4">
-          {live ? (
+          {live || always ? (
             <Outlet />
           ) : replay?.state === "WARMING_UP" ? (
             <WarmUp />

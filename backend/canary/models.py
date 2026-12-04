@@ -5,7 +5,7 @@ from pydantic import BaseModel
 
 
 # Per-event types are slotted dataclasses: they are generated internally (no validation needed) and built
-# ~10^5 times per sim-month, where pydantic construction dominated runtime (docs/DECISIONS.md).
+# ~10^5 times per sim-month, where pydantic construction dominated runtime (TECHNICAL_DESIGN.md §5).
 @dataclass(slots=True, kw_only=True)
 class RawEvent:
     seq: int

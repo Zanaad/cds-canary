@@ -159,7 +159,7 @@ class IncidentManager:
                     best = (gap, x.scope_id)
         if (
             best is None
-        ):  # no volume signal yet: a significant 60-min volume shortfall (docs/DECISIONS.md)
+        ):  # no volume signal yet: a significant 60-min volume shortfall (TECHNICAL_DESIGN.md §8)
             for c, f in self.lin.feed_of.items():
                 obs, exp, s_down = (
                     self.det.volume_drop(c) if f == s.scope_id else (0, 0.0, 0.0)

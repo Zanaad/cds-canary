@@ -41,6 +41,9 @@ def error(r, status):
 
 def test_idle_errors(api):
     assert api.get("/api/health").json() == {"status": "ok", "replay_state": "IDLE"}
+    assert {"meta", "tables"} <= set(
+        api.get("/api/eval/latest").json()
+    )  # works while idle
     error(api.get("/api/missing"), 404)
     error(api.get("/api/overview"), 503)
     error(api.post("/api/replay/pause"), 409)

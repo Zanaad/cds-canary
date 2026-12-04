@@ -9,7 +9,7 @@ SEEDS, DAYS, WARMUP = (
     range(1, 21),
     14,
     28,
-)  # 14 healthy days each; 20 seeds, not §7’s 10 (docs/DECISIONS.md)
+)  # 14 healthy days each; 20 seeds, not §7’s 10 (TECHNICAL_DESIGN.md §7)
 
 
 def observe(seed: int) -> dict[str, float]:

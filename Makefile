@@ -30,7 +30,15 @@ calibrate: $(STAMP)
 train: $(STAMP)
 	cd backend && .venv/bin/python -m canary.ai.train --jobs 4
 
+eval: $(STAMP)
+	cd backend && .venv/bin/python -m canary.eval.runner
+
+eval-quick: $(STAMP)
+	cd backend && .venv/bin/python -m canary.eval.runner --seeds 101-103 --quick
+
 docker:
 	docker compose up --build
 
-.PHONY: dev test lint calibrate train docker
+demo: docker  # then open http://127.0.0.1:8000 and press Start (seed 42)
+
+.PHONY: dev test lint calibrate train eval eval-quick docker demo

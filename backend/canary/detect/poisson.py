@@ -23,9 +23,7 @@ class Cusum:
         fired = self.armed and self.S > h
         if fired:
             self.armed = False
-        if (
-            not self.armed
-        ):  # bounded after an alarm, so recovery shows within hours (docs/DECISIONS.md)
+        if not self.armed:  # bounded after an alarm, so recovery shows within hours (TECHNICAL_DESIGN.md §7)
             self.S = min(self.S, h)
         return fired
 

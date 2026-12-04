@@ -15,6 +15,7 @@ from sklearn.calibration import CalibratedClassifierCV
 from sklearn.ensemble import HistGradientBoostingClassifier
 from sklearn.inspection import permutation_importance
 from sklearn.metrics import accuracy_score, confusion_matrix, f1_score
+from threadpoolctl import threadpool_limits
 
 from canary.ai import rules_baseline
 from canary.ai.classifier import MODEL
@@ -116,7 +117,9 @@ def main() -> None:
     ap.add_argument("--jobs", type=int, default=os.cpu_count())
     a = ap.parse_args()
     lo, hi = map(int, a.seeds.split("-"))
-    with ProcessPoolExecutor(a.jobs) as pool:
+    with ProcessPoolExecutor(
+        a.jobs, initializer=threadpool_limits, initargs=(1,)
+    ) as pool:  # one BLAS thread per worker; N × N threads thrash
         rows = [
             x for seed_rows in pool.map(run_seed, range(lo, hi + 1)) for x in seed_rows
         ]

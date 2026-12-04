@@ -12,6 +12,7 @@ dependencies = [
     "scipy",
     "scikit-learn>=1.9,<1.10",  # ai/model.joblib is only loaded by the minor version that built it
     "pyyaml",
+    "threadpoolctl",
 ]
 
 [project.optional-dependencies]

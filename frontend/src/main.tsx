@@ -4,6 +4,7 @@ import { createRoot } from "react-dom/client";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 import { Layout } from "@/components/Layout";
 import { Chaos } from "@/pages/Chaos";
+import { Evaluation } from "@/pages/Evaluation";
 import { IncidentDetail } from "@/pages/IncidentDetail";
 import { Incidents } from "@/pages/Incidents";
 import { Overview } from "@/pages/Overview";
@@ -30,6 +31,7 @@ function App() {
         <Route path="incidents" element={<Incidents />} />
         <Route path="incidents/:id" element={<IncidentDetail />} />
         <Route path="chaos" element={<Chaos />} />
+        <Route path="evaluation" element={<Evaluation />} />
       </Route>
     </Routes>
   );

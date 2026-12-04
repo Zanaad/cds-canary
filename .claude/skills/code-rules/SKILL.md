@@ -4,7 +4,7 @@ description: Mandatory working rules for writing or changing code in this repo �
 ---
 # Code rules
 
-These rules override default habits. `TECHNICAL_DESIGN.md` (the "design", §n below) overrides these; any deviation from it is logged in `docs/DECISIONS.md`.
+These rules override default habits. `TECHNICAL_DESIGN.md` (the "design", §n below) overrides these; when a decision changes, update the design itself, with the reason next to it.
 
 0. **Compact above all.** Write the fewest lines and files that do the job: no wrappers, layers, flags, config or abstractions without a concrete need today. Prefer the tool's default (e.g. plain `docker compose up`) over custom setup. Docs follow the same rule: say each thing once, in one place.
 1. **Edit only when asked.** For "can you check / why / what if", investigate, propose, then stop.
@@ -28,7 +28,7 @@ These rules override default habits. `TECHNICAL_DESIGN.md` (the "design", §n be
 8. **Python / TypeScript:** Python 3.12, type hints, Pydantic v2 with bounds on every external input, `yaml.safe_load`, no `eval`/`exec`. Errors use the §11 envelope. TypeScript strict, ESM, no `any`.
 9. **Frontend:** reuse shadcn/ui components and extend them rather than forking. Colors only via the §13 tokens in the Tailwind theme; Inter / JetBrains Mono, lucide icons. Status pills show text plus color. The disclaimer badge stays in the top bar.
 10. **Contracts:** `models.py`, REST response shapes, SSE event names/payloads and `frontend/src/api/` types change together or not at all. The rule YAML schema, loader and all rule files change together.
-11. **Generated outputs:** `tests/golden/`, `config/calibration.json`, `ai/model.joblib`, `model_card.md` and `docs/EVALUATION.md` change only by running their make target. A golden-hash change is deliberate and logged in `docs/DECISIONS.md`.
+11. **Generated outputs:** `tests/golden/`, `config/calibration.json`, `ai/model.joblib`, `model_card.md` and `docs/EVALUATION.md` change only by running their make target. A golden-hash change is deliberate and explained in the design (§4).
 12. **Safety:** synthetic ids only; no clinical advice in any text; secrets only via `.env`, never sent to the frontend; bind 127.0.0.1; disclaimer header in every rule file; never call the LLM in tests or eval.
 13. **Tooling:** Python: ruff (lint + format). Frontend: `tsc --noEmit` and Prettier, no ESLint. A change spanning backend and frontend runs `make lint` and `make test`.
 14. **Answers:** verdict first, then only blockers and decisions needed. Decide small details yourself and state them.
@@ -37,7 +37,7 @@ These rules override default habits. `TECHNICAL_DESIGN.md` (the "design", §n be
 
 0. As compact as it can be? Could any line, file or option go?
 1. Only edited what was asked, within the current phase?
-2. Design followed, or deviation logged in `docs/DECISIONS.md`?
+2. Design followed, or the design updated with the new decision and its reason?
 3. Extra tests deleted or folded into existing ones?
 4. Comments one line and accurate?
 5. No unlisted file with fewer than 2 callers?

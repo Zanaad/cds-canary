@@ -1,3 +1,4 @@
+import json
 from collections import Counter
 
 import numpy as np
@@ -7,6 +8,7 @@ from scipy.stats import poisson
 from canary.api import Engine, fault_timeline, live, require, runner
 from canary.detect.config import content_hash
 from canary.detect.poisson import LN10
+from canary.eval.report import RESULTS
 from canary.incidents.lineage import FEED_OF_SYSTEM, RANK
 from canary.metrics.buckets import FEEDS, RING, SLOT
 
@@ -236,3 +238,9 @@ async def lineage(request: Request) -> dict:
             for n in sorted(names)
         ]
         return {"nodes": nodes, "edges": [list(e) for e in sorted(edges)]}
+
+
+@router.get("/eval/latest")
+def eval_latest() -> dict:  # written by `make eval`; needs no replay
+    require(RESULTS.exists() or None, "evaluation: run make eval")
+    return json.loads(RESULTS.read_text())

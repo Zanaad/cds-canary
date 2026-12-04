@@ -196,6 +196,29 @@ export interface IncidentDetail extends Incident {
   ground_truth: FaultTimeline[];
 }
 
+export interface EvalTable {
+  title: string;
+  note?: string;
+  readme?: boolean;
+  columns: string[];
+  rows: (string | number)[][];
+}
+
+export interface Evaluation {
+  meta: {
+    date: string;
+    seeds: string;
+    healthy_days: number;
+    fault_hours: number;
+    model: string;
+    python: string;
+    sklearn: string;
+    platform: string;
+    cpus: number;
+  };
+  tables: EvalTable[];
+}
+
 export type StreamEvent =
   | "replay.state"
   | "tick"

@@ -8,7 +8,7 @@ from canary.engine import Engine
 from canary.sim.hospital import DAY
 
 ONSET = 28 * DAY + 600  # §9: live day 1, 10:00
-CASES = {  # first detectors, root, deadline (min); deadlines that differ from §9 are in docs/DECISIONS.md
+CASES = {  # first detectors, root, deadline (min); deadlines that differ from §9 are explained in TECHNICAL_DESIGN.md §9
     "CODE_REMAP": ({"unmapped", "novel_code"}, "concept:potassium_serum", 75),
     "MISSING_FIELD": ({"null", "exec_errors"}, "concept:creatinine_serum", 75),
     "UNIT_MISMATCH": ({"unit"}, "concept:glucose_serum", 60),

@@ -16,7 +16,7 @@ from canary.models import Signal
 from canary.rules.schema import Rule
 
 CALIBRATION = Path(__file__).parents[1] / "config" / "calibration.json"
-DEFAULTS = {  # §7 defaults; CUSUM h raised from 5 to meet the §14 ARL and surge targets (docs/DECISIONS.md)
+DEFAULTS = {  # §7 defaults; CUSUM h raised from 5 to meet the §14 ARL and surge targets (TECHNICAL_DESIGN.md §7)
     "tail_up": 4.0, "tail_down": 4.0, "silence": 3.0, "cusum_up": 6.5, "cusum_down": 6.5,
     "ratio_up": 8.5, "ratio_down": 8.5, "unmapped": 6.0, "null": 6.0, "exec_errors": 6.0,
     "distribution": 0.25, "feed_silence": 6.0,
@@ -51,7 +51,7 @@ def load_thresholds() -> dict[str, float]:
 
 
 def calibrated(runs: list[dict[str, float]]) -> dict[str, float]:
-    """Per detector × scope: max(default, §7 rule, Gumbel quantile of the per-run maxima) (docs/DECISIONS.md)."""
+    """Per detector × scope: max(default, §7 rule, Gumbel quantile of the per-run maxima) (TECHNICAL_DESIGN.md §7)."""
     out = {}
     for key in sorted(set().union(*runs)):
         name = key.split("|")[0].removeprefix("volume.")

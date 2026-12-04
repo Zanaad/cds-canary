@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type {
   CatalogEntry,
+  Evaluation,
   ConceptSeries,
   FaultTimeline,
   Feed,
@@ -98,6 +99,11 @@ export const useCatalog = () =>
     queryKey: ["catalog"],
     queryFn: () => api<CatalogEntry[]>("/faults/catalog"),
     staleTime: Infinity,
+  });
+export const useEvaluation = () =>
+  useQuery({
+    queryKey: ["evaluation"],
+    queryFn: () => api<Evaluation>("/eval/latest"),
   });
 export const useFaults = () =>
   useQuery({
