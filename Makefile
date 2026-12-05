@@ -1,10 +1,13 @@
 VENV := backend/.venv
 STAMP := $(VENV)/.installed
 
-$(STAMP): backend/pyproject.toml
+$(STAMP): backend/pyproject.toml backend/constraints.txt
 	python3.12 -m venv $(VENV)
-	$(VENV)/bin/pip install -q -e 'backend[dev]'
+	$(VENV)/bin/pip install -q -e 'backend[dev]' -c backend/constraints.txt
 	touch $@
+
+lock: $(STAMP)  # after a deliberate upgrade that passes make test
+	{ echo '# Exact versions that pass make test; regenerate with make lock.'; $(VENV)/bin/pip freeze --exclude-editable; } > backend/constraints.txt
 
 frontend/node_modules: frontend/package.json
 	cd frontend && npm install
@@ -41,4 +44,4 @@ docker:
 
 demo: docker  # then open http://127.0.0.1:8000 and press Start (seed 42)
 
-.PHONY: dev test lint calibrate train eval eval-quick docker demo
+.PHONY: lock dev test lint calibrate train eval eval-quick docker demo

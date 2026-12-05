@@ -7,10 +7,11 @@ RUN npm run build
 
 # Dependencies only: this layer is rebuilt when pyproject.toml changes, not on every code edit.
 FROM python:3.12-slim AS deps
-COPY backend/pyproject.toml /tmp/
+# Pinned to the versions that pass make test: an unpinned build pulled a FastAPI release that crashed every request.
+COPY backend/pyproject.toml backend/constraints.txt /tmp/
 RUN python -m venv /venv && python -c "import tomllib, subprocess; \
 deps = tomllib.load(open('/tmp/pyproject.toml', 'rb'))['project']['dependencies']; \
-subprocess.check_call(['/venv/bin/pip', 'install', '--no-cache-dir', *deps])"
+subprocess.check_call(['/venv/bin/pip', 'install', '--no-cache-dir', '-c', '/tmp/constraints.txt', *deps])"
 
 FROM python:3.12-slim
 RUN useradd --system --no-create-home canary

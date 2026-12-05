@@ -1,10 +1,9 @@
-"""`python -m canary.eval.report`: render the last evaluation run into results.json, docs/EVALUATION.md and the README."""
+"""`python -m canary.eval.report`: render the last evaluation run into results.json and docs/EVALUATION.md."""
 
 import json
 import math
 import os
 import platform
-import re
 import statistics
 from collections import Counter
 from datetime import date
@@ -62,14 +61,14 @@ def build(raw: dict) -> dict:
         rows.append([f, len(rs), wilson(len(d), len(rs)), minutes(statistics.median(d)) if d else "—",
                      minutes(float(np.percentile(d, 90))) if d else "—", sum(r["missed"] for r in rs),
                      sum(r["spurious"] for r in rs)])  # fmt: skip
-    tables.append({"title": f"Detection within {hours} h, by fault type", "readme": True,
+    tables.append({"title": f"Detection within {hours} h, by fault type",
                    "note": "Detected = a malfunction incident on the fault's lineage. Time to detect = incident open − "
                            "fault start. Missed/spurious alerts: firings in the clean twin run but not the fault run "
                            "(and the reverse) between onset and detection, summed over runs.",
                    "columns": ["Fault", "Runs", "Detection rate (95% CI)", "Median time to detect", "p90",
                                "Missed alerts", "Spurious alerts"], "rows": rows})  # fmt: skip
 
-    tables.append({"title": "Comparators: detected / runs · median time to detect", "readme": True,
+    tables.append({"title": "Comparators: detected / runs · median time to detect",
                    "note": "SPC: c-chart on daily firing counts per rule with the 4 Western Electric tests, centred on "
                            "the learned baseline. Naive: a rule has not fired for 24 h. Comparator alarms count only on "
                            "rules downstream of the broken node.",
@@ -95,7 +94,7 @@ def build(raw: dict) -> dict:
 
     rule_days = 6 * sum(h["days"] for h in healthy)
     surge_days = 6 * len(surge) * hours // 24
-    tables.append({"title": "False alarms", "readme": True,
+    tables.append({"title": "False alarms",
                    "note": "Healthy: no fault. Surge: census ×1.2–1.6, nothing broken (the negative control).",
                    "columns": ["Scenario", "Runs", "Rule-days", "Malfunction incidents", "Per 100 rule-days",
                                "Population-shift notices", "SPC alarms / 100 rule-days", "Naive alarms / 100 rule-days"],
@@ -123,7 +122,7 @@ def build(raw: dict) -> dict:
             else 0
         )
         rows.append([name, len(tri), f"{acc:.3f}", f"{f1:.3f}"])
-    tables.append({"title": "Triage on detected incidents", "readme": True,
+    tables.append({"title": "Triage on detected incidents",
                    "note": f"Model {raw['model']}, trained on seeds 1–40; features frozen at incident open + 60 sim-min.",
                    "columns": ["Method", "Incidents", "Accuracy", "Macro-F1"], "rows": rows})  # fmt: skip
     cols = sorted({r["triage_model"] for r in tri} | set(truth))
@@ -178,18 +177,6 @@ def markdown(res: dict) -> str:
 def write(res: dict) -> None:
     RESULTS.write_text(json.dumps(res, indent=1) + "\n")
     (ROOT / "docs" / "EVALUATION.md").write_text(markdown(res))
-    readme = ROOT / "README.md"
-    body = "\n\n".join(table_md(t) for t in res["tables"] if t.get("readme"))
-    block = f"<!-- eval:start -->\n_From `docs/EVALUATION.md` ({res['meta']['date']}, `make eval`):_\n\n{body}\n<!-- eval:end -->"
-    text = readme.read_text()
-    readme.write_text(
-        re.sub(
-            r"<!-- eval:start -->.*<!-- eval:end -->",
-            lambda _: block,
-            text,
-            flags=re.DOTALL,
-        )
-    )
 
 
 if __name__ == "__main__":

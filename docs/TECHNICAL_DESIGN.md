@@ -131,7 +131,7 @@ Pages: Overview, Rules, Rule detail, Chaos (inject faults), Incidents, Incident 
 
 ## 14. Evaluation and tests
 
-- **Evaluation** (`make eval`, seeds 101–120): per seed, 14 healthy days plus one 72 h run per fault. It measures detection rate, time to detect, false alarms and triage accuracy, against two simple comparators: a statistical control chart, and "no alert in 24 h". It writes `docs/EVALUATION.md`, the README tables and the Evaluation page.
+- **Evaluation** (`make eval`, seeds 101–120): per seed, 14 healthy days plus one 72 h run per fault. It measures detection rate, time to detect, false alarms and triage accuracy, against two simple comparators: a statistical control chart, and "no alert in 24 h". It writes `docs/EVALUATION.md` (every table) and the Evaluation page; the README keeps only a short summary, so the tables live in one place.
 - **Tests** (`make test`): determinism, rule logic, monitor math, every fault detected, no false alarms on healthy runs, monitors never reading the ground truth, API.
 
 ## 15. Do not build

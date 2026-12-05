@@ -199,7 +199,6 @@ export interface IncidentDetail extends Incident {
 export interface EvalTable {
   title: string;
   note?: string;
-  readme?: boolean;
   columns: string[];
   rows: (string | number)[][];
 }

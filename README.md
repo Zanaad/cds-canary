@@ -1,139 +1,133 @@
 # CDS Canary
 
-> **Educational simulation only.** Synthetic data, illustrative rules, no clinical use, no connection to real systems.
+> **Educational simulation only.** Made-up patients and data, example rules, not for clinical use.
 
-Hospital clinical decision support (CDS) alerts break silently when codes, mappings, feeds or rule configurations change, and the break is usually found by clinicians, not by monitoring. CDS Canary monitors a simulated hospital's alert rules the way an SRE team monitors production services. It watches four layers and links them through a lineage graph (feed → code → value set → concept → rule):
+## The problem
 
-| Layer | Watches | Typical detection |
-|---|---|---|
-| Execution | rule errors and skipped evaluations | ≤ 15 sim-min |
-| Data contracts | mapping, nulls, units, lag, volume, distribution per feed and concept | 15–60 sim-min |
-| Output | each rule's firing count and firing ratio against a learned baseline | hours–days |
-| Config | rule and value-set versions: guardrails and a 7-day canary backtest | immediate |
+Hospital computers check lab results and warn doctors automatically, for example *"this patient's potassium is dangerously high"*. Each of these warnings is a small rule, called a clinical decision support (CDS) alert.
 
-Signals become incidents with a root cause on the lineage graph, a blast radius, a triage of the probable fault type and a summary filled from the evidence. Faults are injected on purpose and replayed deterministically, so every detection can be scored against the ground truth.
+A rule only works if the lab sends results exactly the way the rule expects. When something small changes, the rule stops recognising the results:
 
-Design, including the reasons behind each decision: [docs/TECHNICAL_DESIGN.md](docs/TECHNICAL_DESIGN.md) · evaluation: [docs/EVALUATION.md](docs/EVALUATION.md)
+- the lab starts using a new code for potassium,
+- glucose arrives in a different unit (mmol/L instead of mg/dL),
+- someone types 60 instead of 6.0 in the rule's settings.
 
-## Quickstart
+Nothing crashes and no error appears. **The warning simply stops appearing.** Because "no warnings" looks the same as "no sick patients", this can go unnoticed for days or weeks, until someone realises a patient was never flagged.
 
-```sh
-docker compose up --build   # http://127.0.0.1:8000, then Start replay (28 sim-days of warm-up take ~15 s)
-make dev                    # backend :8000 + Vite :5173 (needs Python 3.12, Node 22)
-make test                   # backend pytest + frontend Vitest
-```
+## What CDS Canary does
 
-| Make target | What it does |
-|---|---|
-| `dev` · `test` · `lint` | run locally, test, lint (ruff, tsc, Prettier) |
-| `docker` · `demo` | one-command start in Docker |
-| `calibrate` | detector thresholds from healthy seeds 1–20 → `backend/canary/config/calibration.json` |
-| `train` | triage model on seeds 1–40 → `backend/canary/ai/model.joblib` and `model_card.md` (~2 min) |
-| `eval` · `eval-quick` | the evaluation below on seeds 101–120 → `docs/EVALUATION.md` (a few minutes); quick smoke run on 3 seeds |
+CDS Canary is a watchdog for these warnings, like a smoke detector.
 
-## Architecture
+1. **It learns what normal looks like.** For each warning, it learns how often it usually appears at each hour of the week, and what the lab data feeding it usually looks like.
+2. **It keeps checking.** Every 15 minutes and every hour, it compares the hospital with that normal picture. It asks four questions:
+   - Is the rule itself running without errors?
+   - Does the lab data still look right? Known codes, values filled in, the usual units, arriving on time, in the usual amount.
+   - Does each warning still appear about as often as usual?
+   - Has anyone changed a rule's settings? If so, it re-runs the last 7 days with the old and the new settings and compares them.
+3. **When something is off, it opens an incident.** The incident says what broke (for example "potassium results"), which warnings are affected, and shows the evidence.
+4. **A small AI model guesses the cause**, for example "the lab changed its code" or "the lab system is down". A short written summary then suggests what the IT team should check. The summary only uses numbers from the evidence and never gives medical advice.
+
+Checking the lab data is what makes it fast. An unknown code shows up within minutes, while a missing warning can take hours to stand out.
+
+> **Why a pretend hospital?** We have no access to real hospital systems, and no public dataset records the moments when a warning silently broke. So CDS Canary includes a pretend hospital (400 beds, made-up patients, six common warnings), and we break things on purpose to check that the watchdog notices. Each pretend hospital is generated from a number called a *seed*, so every result can be repeated exactly.
+
+## Project flow
+
+### The watchdog
+
+Runs on its own, around the clock. Nobody tells it what broke.
 
 ```mermaid
 flowchart LR
-  subgraph Engine["Replay engine (one process, deterministic per seed)"]
-    G[Synthetic hospital<br/>lab · pharmacy · ADT] --> F[Fault stages<br/>journaled, reversible]
-    F --> N[Normalizer<br/>versioned value sets] --> R[Rule engine<br/>6 YAML rules]
-    R --> M[15/60-min metric buckets<br/>NumPy ring buffers]
-    M --> D[Detectors<br/>execution · contracts · output · config]
-    D --> I[Incidents<br/>lineage root, blast radius]
-    I --> T[Triage + template summary]
-  end
-  Engine -- REST + SSE --> UI[React dashboard]
-  Engine --> DB[(SQLite, WAL)]
-  Engine --> P[/metrics Prometheus/]
+    A["First 28 days:<br/>learn what normal looks like"] --> C
+    A --> D
+    S["Lab, pharmacy and<br/>admission data"] --> C["Every 15 min:<br/>does the lab data look right?"]
+    S --> R["Six warning rules<br/>(e.g. high potassium)"]
+    R --> D["Every hour: does each warning<br/>fire about as often as usual?"]
+    X["Someone changes a rule"] --> F["Re-run the last 7 days<br/>with the old and new rule"]
+    C --> G["Incident<br/>(what broke, which warnings)"]
+    D --> G
+    F --> G
+    G --> H["AI names the likely cause<br/>(e.g. lab changed its code)"]
+    H --> I["Short summary:<br/>what to check"]
 ```
 
-FastAPI serves the API, the SSE stream and the built dashboard from one container. The engine runs in a worker thread, so the event loop never blocks. Detectors, incidents and triage never see the injected faults; a test scans the source to enforce this.
+### Hospital IT team
 
-## Evaluation
+The people who look after the warnings. They read the incidents and fix the cause.
 
-Reproduce with `make eval`. It runs the healthy, fault and surge scenarios on seeds 101–120, which are never used for calibration or training, and rewrites `docs/EVALUATION.md` and the tables below. The Evaluation page in the dashboard shows the same results.
+```mermaid
+flowchart LR
+    A["Overview<br/>(six warnings: healthy,<br/>at risk or broken)"] --> B{"Anything red, or<br/>an open incident?"}
+    B -->|"No"| C["Nothing to do"]
+    B -->|"Yes"| D["Incident: what broke,<br/>which warnings are at risk,<br/>the evidence"]
+    D --> E["AI's likely cause<br/>+ what to check"]
+    D --> F["Rules page: the warning's<br/>last 72 hours vs normal"]
+    E --> G["Fix it at the source<br/>(e.g. map the new lab code)"]
+    G --> H["Acknowledge and resolve<br/>(or it closes itself<br/>after 2 quiet hours)"]
+```
 
-<!-- eval:start -->
-_From `docs/EVALUATION.md` (2026-12-04, `make eval`):_
+For the demo, the **Chaos** page breaks the pretend hospital on purpose, and the **Evaluation** page shows the test results (see below).
 
-### Detection within 72 h, by fault type
+## Tech stack
 
-| Fault | Runs | Detection rate (95% CI) | Median time to detect | p90 | Missed alerts | Spurious alerts |
-|---|---|---|---|---|---|---|
-| CODE_REMAP | 20 | 100% (84%–100%) | 98 min | 22.1 h | 48 | 0 |
-| MISSING_FIELD | 20 | 85% (64%–95%) | 2.2 h | 8.2 h | 115 | 0 |
-| UNIT_MISMATCH | 20 | 100% (84%–100%) | 30 min | 3.8 h | 0 | 276 |
-| THRESHOLD_MUTATION | 20 | 100% (84%–100%) | 0 min | 15.7 h | 15 | 53 |
-| FEED_INTERRUPTION | 20 | 95% (76%–99%) | 2.8 h | 15.0 h | 30 | 2 |
-| LATENCY | 20 | 100% (84%–100%) | 2.0 h | 3.1 h | 115 | 0 |
-| TERMINOLOGY_DRIFT | 20 | 100% (84%–100%) | 11 min | 9.3 h | 0 | 0 |
-| PARTIAL_INGESTION | 20 | 95% (76%–99%) | 9.2 h | 42.6 h | 740 | 49 |
+- **Backend:** Python 3.12 and FastAPI; NumPy and SciPy for the checks; scikit-learn for the AI model
+- **Storage:** SQLite
+- **Frontend:** React and TypeScript, with Vite, Tailwind CSS, shadcn/ui and Recharts; live updates in the browser
+- **Packaging:** one Docker container
+- **Full design:** [docs/TECHNICAL_DESIGN.md](docs/TECHNICAL_DESIGN.md)
 
-Detected = a malfunction incident on the fault's lineage. Time to detect = incident open − fault start. Missed/spurious alerts: firings in the clean twin run but not the fault run (and the reverse) between onset and detection, summed over runs.
+## How to run it
 
-### Comparators: detected / runs · median time to detect
+You only need [Docker](https://docs.docker.com/get-docker/) installed. Download the project and start it:
 
-| Fault | CDS Canary | SPC c-chart | No firing in 24 h |
-|---|---|---|---|
-| CODE_REMAP | 20/20 · 98 min | 14/20 · 33.2 h | 6/20 · 51.6 h |
-| MISSING_FIELD | 17/20 · 2.2 h | 12/20 · 39.8 h | 2/20 · 47.8 h |
-| UNIT_MISMATCH | 20/20 · 30 min | 20/20 · 13.1 h | 0/20 · — |
-| THRESHOLD_MUTATION | 20/20 · 0 min | 19/20 · 27.0 h | 6/20 · 21.2 h |
-| FEED_INTERRUPTION | 19/20 · 2.8 h | 8/20 · 29.2 h | 12/20 · 20.6 h |
-| LATENCY | 20/20 · 2.0 h | 12/20 · 42.2 h | 19/20 · 15.8 h |
-| TERMINOLOGY_DRIFT | 20/20 · 11 min | 7/20 · 29.2 h | 3/20 · 23.5 h |
-| PARTIAL_INGESTION | 19/20 · 9.2 h | 17/20 · 28.2 h | 16/20 · 25.1 h |
+```sh
+git clone https://github.com/Zanaad/cds-canary.git
+cd cds-canary
+docker compose up --build
+```
 
-SPC: c-chart on daily firing counts per rule with the 4 Western Electric tests, centred on the learned baseline. Naive: a rule has not fired for 24 h. Comparator alarms count only on rules downstream of the broken node.
+Then:
 
-### False alarms
+1. Open http://127.0.0.1:8000 and press **Start replay**. The app first learns 28 pretend days of normal (about 15 seconds), then runs live.
+2. Go to **Chaos** and press **Inject** on any breakage, for example "Remap potassium code".
+3. Watch the **Overview** and **Incidents** pages: within a few pretend hours, the broken warning turns red and an incident appears.
+4. Open **Evaluation** to see the full test results.
 
-| Scenario | Runs | Rule-days | Malfunction incidents | Per 100 rule-days | Population-shift notices | SPC alarms / 100 rule-days | Naive alarms / 100 rule-days |
-|---|---|---|---|---|---|---|---|
-| healthy | 20 | 1680 | 2 | 0.12 | 1 | 3.99 | 8.57 |
-| surge | 20 | 360 | 1 | 0.28 | 1 | — | — |
+## Development
 
-Healthy: no fault. Surge: census ×1.2–1.6, nothing broken (the negative control).
+Only needed to change the code or re-run the tests yourself (needs Python 3.12 and Node 22):
 
-### Triage on detected incidents
+| Command | What it does |
+|---|---|
+| `make dev` | run the app locally, with live reload |
+| `make test` · `make lint` | run the tests · check code style |
+| `make calibrate` | set the alarm thresholds from 20 normal pretend hospitals |
+| `make train` | train the AI model (about 2 minutes) |
+| `make eval` | re-run the full test and update `docs/EVALUATION.md` and the Evaluation page (a few minutes) |
 
-| Method | Incidents | Accuracy | Macro-F1 |
-|---|---|---|---|
-| classifier | 155 | 0.968 | 0.968 |
-| decision table | 155 | 0.865 | 0.889 |
+## Results
 
-Model triage-7d5ff34e, trained on seeds 1–40; features frozen at incident open + 60 sim-min.
-<!-- eval:end -->
+We tested on 20 pretend hospitals that were never used while building or tuning the system. In each one we broke things in 8 different ways (160 breakages in total). We also ran 14 normal days and a patient surge with nothing broken, to count false alarms.
 
-## Limitations
+We compared CDS Canary with two simpler methods that only count warnings: a standard statistical control chart (SPC) on daily warning counts, and "this warning hasn't appeared for 24 hours".
 
-- Everything is simulated: the hospital, the codes in use, the rules and the volumes. No real alert logs were used, so the rates above are not evidence of real-world performance.
-- The faults and the detectors were designed by the same author. The evaluation shows that these kinds of faults are caught in this simulator. It says nothing about failure modes that were not imagined.
-- The triage classifier learns this simulator's fault signatures; its real-world accuracy is unknown.
-- Low-volume rules (about one firing a day) cannot be monitored by their output alone. Coverage for them comes from the input and config layers.
-- Single process, no authentication, no persistence of engine state across restarts.
+| Method | Breakages noticed | False alarms in 280 normal hospital-days |
+|---|---|---|
+| **CDS Canary** | **155 of 160 (97%)** | **2** |
+| Statistical control chart | 109 of 160 (68%) | 67 |
+| No warning for 24 hours | 64 of 160 (40%) | 144 |
 
-## Who benefits, who could be harmed
+- CDS Canary usually noticed within hours: a median of 60 minutes for breakages during the day, and 3.8 hours at night, when there are few lab results. The other methods took 13–42 hours, when they noticed at all.
+- The AI named the right cause 97% of the time, against 86.5% for a fixed set of if-then rules.
 
-- **Benefits:** CDS and clinical informatics teams, who could find broken alerts in minutes instead of weeks. Patients indirectly, through fewer silently missing safety alerts.
-- **Could be harmed:** if a monitor like this were trusted without validation on real data, a quiet dashboard could give false reassurance; and noisy incidents could add to alert fatigue for the teams that run it. It must never be used to make or change clinical decisions; it shows no clinical advice.
+Every table, and exactly how each number was measured, is in [docs/EVALUATION.md](docs/EVALUATION.md) and on the app's Evaluation page.
 
-## Next month
+## Acknowledgments
 
-- Read-only ingestion of real alert logs (firing counts and rule versions) to calibrate baselines on real volumes.
-- Pre-deployment rule tests in CI: run the canary backtest on every rule or value-set change before it ships.
-- FHIR/HL7 adapters for the feeds, and authentication for multi-team use.
-- An LLM narrator (Groq), gated by the existing grounding checks.
-
-## AI-tool disclosure
-
-Large parts of the code and documentation were written with the help of Claude Code (Anthropic's AI coding assistant), working from the author's design and instructions; the author reviewed and committed every change.
-
-## Data and library attribution
-
-- All patients and events are synthetic, generated from seeds. No real or de-identified patient data is used.
+- All patients and events are made up. No real or anonymised patient data is used.
 - This material contains content from LOINC® (https://loinc.org). LOINC is copyright © Regenstrief Institute, Inc. and the LOINC Committee and is available at no cost under the license at https://loinc.org/license. Medication codes are from RxNorm, produced by the U.S. National Library of Medicine.
+- **AI tools:** Claude Code (Anthropic) helped write the code and documentation.
 - Backend: FastAPI, Starlette, Uvicorn, Pydantic, SQLAlchemy, NumPy, SciPy, scikit-learn, PyYAML. Frontend: React, Vite, Tailwind CSS, shadcn/ui, Recharts, TanStack Query, Zustand, React Router, lucide-react, Inter and JetBrains Mono fonts.
 
 License: MIT (see [LICENSE](LICENSE)).
