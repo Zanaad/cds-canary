@@ -18,14 +18,10 @@ Nothing crashes and no error appears. **The warning simply stops appearing.** Be
 
 CDS Canary is a watchdog for these warnings, like a smoke detector.
 
-1. **It learns what normal looks like.** For each warning, it learns how often it usually appears at each hour of the week, and what the lab data feeding it usually looks like.
-2. **It keeps checking.** Every 15 minutes and every hour, it compares the hospital with that normal picture. It asks four questions:
-   - Is the rule itself running without errors?
-   - Does the lab data still look right? Known codes, values filled in, the usual units, arriving on time, in the usual amount.
-   - Does each warning still appear about as often as usual?
-   - Has anyone changed a rule's settings? If so, it re-runs the last 7 days with the old and the new settings and compares them.
-3. **When something is off, it opens an incident.** The incident says what broke (for example "potassium results"), which warnings are affected, and shows the evidence.
-4. **A small AI model guesses the cause**, for example "the lab changed its code" or "the lab system is down". A short written summary then suggests what the IT team should check. The summary only uses numbers from the evidence and never gives medical advice.
+1. **It learns what normal looks like** for each warning: how often it appears at each hour of the week, and what its lab data looks like.
+2. **It keeps checking**, every 15 minutes and every hour: Is each rule running without errors? Does the lab data look right? Does each warning appear as often as usual? Was a rule changed? (If so, it re-runs the last 7 days with the old and the new rule.)
+3. **When something is off, it opens an incident** saying what broke, which warnings are affected, and the evidence.
+4. **A small AI model names the likely cause**, such as "the lab changed its code", and a short summary says what to check. It never gives medical advice.
 
 Checking the lab data is what makes it fast. An unknown code shows up within minutes, while a missing warning can take hours to stand out.
 
@@ -41,7 +37,7 @@ Runs on its own, around the clock. Nobody tells it what broke.
 flowchart LR
     A["First 28 days:<br/>learn what normal looks like"] --> C
     A --> D
-    S["Lab, pharmacy and<br/>admission data"] --> C["Every 15 min:<br/>does the lab data look right?"]
+    S["Lab, pharmacy and<br/>admission data"] --> C["Every 15 min:<br/>does the lab data look right?<br/>Is each rule running without errors?"]
     S --> R["Six warning rules<br/>(e.g. high potassium)"]
     R --> D["Every hour: does each warning<br/>fire about as often as usual?"]
     X["Someone changes a rule"] --> F["Re-run the last 7 days<br/>with the old and new rule"]
@@ -49,7 +45,7 @@ flowchart LR
     D --> G
     F --> G
     G --> H["AI names the likely cause<br/>(e.g. lab changed its code)"]
-    H --> I["Short summary:<br/>what to check"]
+    H --> I["Short summary: what to check<br/>(never medical advice)"]
 ```
 
 ### Hospital IT team
@@ -67,15 +63,13 @@ flowchart LR
     G --> H["Acknowledge and resolve<br/>(or it closes itself<br/>after 2 quiet hours)"]
 ```
 
-For the demo, the **Chaos** page breaks the pretend hospital on purpose, and the **Evaluation** page shows the test results (see below).
-
 ## Tech stack
 
-- **Backend:** Python 3.12 and FastAPI; NumPy and SciPy for the checks; scikit-learn for the AI model
-- **Storage:** SQLite
-- **Frontend:** React and TypeScript, with Vite, Tailwind CSS, shadcn/ui and Recharts; live updates in the browser
+- **Backend:** Python 3.12, FastAPI (with Starlette, Uvicorn and Pydantic), PyYAML
+- **Checks and AI model:** NumPy, SciPy, scikit-learn
+- **Storage:** SQLite, through SQLAlchemy
+- **Frontend:** React and TypeScript, with Vite, Tailwind CSS, shadcn/ui, Recharts, TanStack Query, Zustand, React Router and lucide-react; Inter and JetBrains Mono fonts
 - **Packaging:** one Docker container
-- **Full design:** [docs/TECHNICAL_DESIGN.md](docs/TECHNICAL_DESIGN.md)
 
 ## How to run it
 
@@ -125,9 +119,7 @@ Every table, and exactly how each number was measured, is in [docs/EVALUATION.md
 
 ## Acknowledgments
 
-- All patients and events are made up. No real or anonymised patient data is used.
 - This material contains content from LOINC® (https://loinc.org). LOINC is copyright © Regenstrief Institute, Inc. and the LOINC Committee and is available at no cost under the license at https://loinc.org/license. Medication codes are from RxNorm, produced by the U.S. National Library of Medicine.
 - **AI tools:** Claude Code (Anthropic) helped write the code and documentation.
-- Backend: FastAPI, Starlette, Uvicorn, Pydantic, SQLAlchemy, NumPy, SciPy, scikit-learn, PyYAML. Frontend: React, Vite, Tailwind CSS, shadcn/ui, Recharts, TanStack Query, Zustand, React Router, lucide-react, Inter and JetBrains Mono fonts.
 
 License: MIT (see [LICENSE](LICENSE)).
