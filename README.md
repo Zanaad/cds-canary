@@ -90,11 +90,11 @@ Then:
 
 ## Development
 
-Only needed to change the code or re-run the tests yourself (needs Python 3.12 and Node 22):
+Only needed to change the code or re-run the tests yourself (needs Python 3.12, Node 22 and `make`; on Windows, use WSL):
 
 | Command | What it does |
 |---|---|
-| `make dev` | run the app locally, with live reload |
+| `make dev` | run the app locally, with live reload, at http://127.0.0.1:5173 |
 | `make test` · `make lint` | run the tests · check code style |
 | `make calibrate` | set the alarm thresholds from 20 normal pretend hospitals |
 | `make train` | train the AI model (about 2 minutes) |
@@ -112,7 +112,7 @@ We compared CDS Canary with two simpler methods that only count warnings: a stan
 | Statistical control chart | 109 of 160 (68%) | 67 |
 | No warning for 24 hours | 64 of 160 (40%) | 144 |
 
-- CDS Canary usually noticed within hours: a median of 60 minutes for breakages during the day, and 3.8 hours at night, when there are few lab results. The other methods took 13–42 hours, when they noticed at all.
+- CDS Canary usually noticed within hours: a median of 60 minutes for breakages during the day, and 3.8 hours at night, when there are few lab results. The other methods took 13–52 hours, when they noticed at all.
 - The AI named the right cause 97% of the time, against 86.5% for a fixed set of if-then rules.
 
 Every table, and exactly how each number was measured, is in [docs/EVALUATION.md](docs/EVALUATION.md) and on the app's Evaluation page.

@@ -87,7 +87,7 @@ Injected live, reversible, journaled (seed + journal reproduces the run). Code i
 | Fault | Example |
 |---|---|
 | CODE_REMAP | potassium arrives under a new local code |
-| MISSING_FIELD | creatinine values are empty |
+| MISSING_FIELD | 80% of creatinine values are empty |
 | UNIT_MISMATCH | glucose switches to mmol/L |
 | THRESHOLD_MUTATION | rule threshold 6.0 → 60 |
 | FEED_INTERRUPTION | lab interface down |
@@ -103,7 +103,7 @@ Injected live, reversible, journaled (seed + journal reproduces the run). Code i
 
 ## 11. API
 
-REST under `/api` (replay control, overview, rules, incidents, faults, evaluation), live SSE at `/api/stream`, Prometheus at `/metrics`. Errors use `{"error": {"code", "message"}}`.
+REST under `/api` (replay control, overview, rules, incidents, faults, evaluation), live SSE at `/api/stream`, Prometheus at `/metrics`. Errors use `{"error": {"code", "message", "details"}}`.
 
 ## 12. Repo and phases
 
@@ -114,6 +114,8 @@ REST under `/api` (replay control, overview, rules, incidents, faults, evaluatio
 | `dev` · `test` · `lint` | run locally, test, lint |
 | `docker` · `demo` | start in Docker |
 | `calibrate` · `train` · `eval` | thresholds · triage model · evaluation report |
+| `eval-quick` | short evaluation on seeds 101–103 |
+| `lock` | re-pin `backend/constraints.txt` after an upgrade |
 
 | Phase | Done when |
 |---|---|
@@ -140,4 +142,4 @@ Real patient data or EHR connections, login, Kafka/Postgres/k8s, a rule editor, 
 
 ## 16. Environment
 
-`CANARY_HOST` (127.0.0.1), `CANARY_PORT` (8000), `CANARY_DB_PATH`, `CANARY_DEFAULT_SEED` (42), `CANARY_WARMUP_DAYS` (28).
+`CANARY_HOST` (127.0.0.1), `CANARY_PORT` (8000), `CANARY_DB_PATH` (`./data/canary.db`), `CANARY_DEFAULT_SEED` (42), `CANARY_WARMUP_DAYS` (28).
